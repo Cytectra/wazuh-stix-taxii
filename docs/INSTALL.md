@@ -1,6 +1,6 @@
 # Installation
 
-Target: a Wazuh **4.14.x manager** with its indexer and dashboard.
+Target: a Wazuh **4.14.x manager** with its indexer and dashboard. Wazuh 5 is not supported; see [WAZUH5.md](WAZUH5.md).
 
 ## 1. Copy the repository
 
