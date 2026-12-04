@@ -1,0 +1,64 @@
+{
+  "taxii": {
+    "server_url": "https://taxii.example.com/taxii2/",
+    "api_root": null,
+    "collections": [],
+    "feed_name": null,
+    "auth": {
+      "type": "basic",
+      "username": "CHANGE_ME",
+      "password": "CHANGE_ME",
+      "token": ""
+    },
+    "verify_ssl": true,
+    "ca_bundle": null,
+    "timeout": 60,
+    "page_limit": 1000,
+    "max_pages": 1000,
+    "initial_added_after": null,
+    "proxy": null,
+    "retry": {"attempts": 3, "backoff": 2.0}
+  },
+  "indicator": {
+    "min_confidence": 0,
+    "types": ["ipv4-addr", "ipv6-addr", "domain-name", "url", "file", "email-addr", "x509-certificate"],
+    "ioc_expiration_days": 90,
+    "cidr_expand_max": 1024,
+    "strict_validation": true
+  },
+  "output": {
+    "lists_dir": "/var/wazuh-manager/wazuh-stix-taxii/lists",
+    "list_prefix": "stix",
+    "reload_command": null,
+    "analysisd_socket": null,
+    "indexer": {
+      "enabled": true,
+      "url": "https://127.0.0.1:9200",
+      "username": "admin",
+      "password": "CHANGE_ME",
+      "verify_ssl": false,
+      "index_prefix": "wazuh-stix-taxii-indicators",
+      "batch_size": 2000,
+      "retention_days": 30
+    }
+  },
+  "store": {
+    "path": "/var/wazuh-manager/wazuh-stix-taxii/state/ti.db",
+    "keep_raw": false
+  },
+  "wazuh5": {
+    "enabled": true,
+    "events_indices": ["wazuh-events-v5-*"],
+    "findings_index": "wazuh-findings-v5-system-activity",
+    "lookback_hours": 24,
+    "batch_size": 500,
+    "max_events": 5000,
+    "rule_id": "100790",
+    "rule_name": "STIX/TAXII IOC match",
+    "rule_level": "high"
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "/var/log/wazuh-stix-taxii/sync.log"
+  }
+}

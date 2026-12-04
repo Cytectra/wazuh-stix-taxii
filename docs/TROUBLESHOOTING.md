@@ -82,3 +82,51 @@ sudo ./uninstall.sh
 # remove config/state/lists/logs too:
 sudo ./uninstall.sh --purge
 ```
+
+## Wazuh 5 findings are empty
+
+Check the Wazuh 5 data streams and the retro-hunt:
+
+```bash
+# Indicator documents
+curl -k -u admin:'INDEXER_PASSWORD' \
+  'https://127.0.0.1:9200/wazuh-stix-taxii-indicators/_count'
+
+# Retro-hunt output
+sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+  /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
+  --config /etc/wazuh-stix-taxii/config.json --dry-run
+
+# Findings
+curl -k -u admin:'INDEXER_PASSWORD' \
+  'https://127.0.0.1:9200/wazuh-findings-v5-*/_search?q=event.dataset:stix_taxii&size=1'
+```
+
+Common causes:
+
+- `wazuh5.enabled` is false.
+- No events in `wazuh-events-v5-*` during `lookback_hours`.
+- The event uses a field not covered by the IOC field map (see
+  [WAZUH5.md](WAZUH5.md)).
+- The indexer account cannot read the event data stream or write the findings
+  data stream.
+- The sample event was indexed with a future timestamp; the dashboard time
+  range excludes it.
+
+## Wazuh 5 timer
+
+```bash
+systemctl status wazuh-stix-taxii-wazuh5-sync.timer
+journalctl -u wazuh-stix-taxii-wazuh5-sync.service -n 100
+```
+
+## Wazuh 5 dashboard indexing errors
+
+Re-import the Wazuh 5 NDJSON after an upgrade:
+
+```bash
+NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
+DASHBOARD_URL=https://127.0.0.1:443 \
+DASHBOARD_USER=admin DASHBOARD_PASS='...' \
+./dashboard/import_dashboards.sh
+```

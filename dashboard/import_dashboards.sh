@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Import the STIX/TAXII Threat Intelligence saved objects into a Wazuh dashboard.
+# Import the STIX/TAXII dashboards into a Wazuh dashboard.
 #
-# Wazuh 4.x has no native provisioning for saved objects, so this one command is
-# the "make the page appear" step after `integration/install.sh` and the first
-# sync.  The indexer output itself is enabled by default (output.indexer.enabled
-# = true), so the page has data as soon as the sync has run.
+# Wazuh 4.x: uses the default NDJSON (CDB/integratord dashboards).
+# Wazuh 5.x: set NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson.
+#
+# The indexer output is enabled by default, so the pages have data as soon as
+# the sync (and, on Wazuh 5, the retro-hunt) has run.
 #
 # Usage:
 #   DASHBOARD_URL=https://127.0.0.1:5601 \

@@ -108,7 +108,7 @@ need_root
 # (KVDB + content management, no <integration>/CDB lists). Fail before writing
 # anything so operators do not get a half-installed 4.x integration.
 if [[ -f /etc/wazuh-manager/wazuh-manager.conf || -d /var/wazuh-manager ]]; then
-  fail "Wazuh 5.x detected. This integration targets Wazuh 4.14.x only. Wazuh 5 removes <integration> and CDB lists and uses content management/KVDB + WCS findings. See docs/WAZUH5.md."
+  fail "Wazuh 5.x detected. This integration targets Wazuh 4.14.x only. Wazuh 5 removes <integration> and CDB lists and uses content management/KVDB + WCS findings. Run the top-level ./install.sh instead; it selects the Wazuh 5 retro-hunt mode. See docs/WAZUH5.md."
 fi
 [[ -d "${WAZUH_HOME}" ]] || fail "Wazuh directory not found: ${WAZUH_HOME} (set WAZUH_HOME for a non-standard installation)"
 [[ -f "${OPSECONF}" ]] || fail "ossec.conf not found: ${OPSECONF} - is this a Wazuh manager?"

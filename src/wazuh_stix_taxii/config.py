@@ -73,6 +73,20 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
     },
     "store": {"path": "state/ti.db", "keep_raw": False},
+    # Wazuh 5 removed integratord and CDB lists.  In Wazuh 5 mode the scheduled
+    # job writes native WCS findings after matching events against the local
+    # indicator store (retro-hunt).  Wazuh 4.x keeps using CDB + integratord.
+    "wazuh5": {
+        "enabled": False,
+        "events_indices": ["wazuh-events-v5-*"],
+        "findings_index": "wazuh-findings-v5-system-activity",
+        "lookback_hours": 24,
+        "batch_size": 500,
+        "max_events": 5000,
+        "rule_id": "100790",
+        "rule_name": "STIX/TAXII IOC match",
+        "rule_level": "high",
+    },
     "logging": {"level": "INFO", "file": None},
 }
 
@@ -115,6 +129,32 @@ def _require_type(value: Any, expected: type, dotted_key: str) -> None:
         raise ConfigError(
             f"{dotted_key} must be {expected.__name__}, got {type(value).__name__}"
         )
+
+
+
+def _validate_wazuh5(config: Dict[str, Any]) -> None:
+    section = config.get("wazuh5") or {}
+    if not isinstance(section, dict):
+        raise ConfigError("wazuh5 must be an object")
+    enabled = section.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("wazuh5.enabled must be a boolean")
+    if not enabled:
+        return
+    indices = section.get("events_indices")
+    if not isinstance(indices, list) or not indices or not all(isinstance(i, str) and i.strip() for i in indices):
+        raise ConfigError("wazuh5.events_indices must be a non-empty list of index patterns")
+    findings = section.get("findings_index")
+    if not isinstance(findings, str) or not findings.strip():
+        raise ConfigError("wazuh5.findings_index must be a non-empty index/data-stream name")
+    for key, minimum in (("lookback_hours", 1), ("batch_size", 1), ("max_events", 1)):
+        value = section.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ConfigError("wazuh5.%s must be an integer >= %d" % (key, minimum))
+    for key in ("rule_id", "rule_name", "rule_level"):
+        value = section.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError("wazuh5.%s must be a non-empty string" % key)
 
 
 def validate_config(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -363,4 +403,6 @@ def config_from_text(text: str, base_dir: str = ".") -> Dict[str, Any]:
         config["output"]["lists_dir"] = _resolve_path(
             config["output"]["lists_dir"], base_dir
         )
+    _validate_wazuh5(config)
+
     return config

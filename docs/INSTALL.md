@@ -1,15 +1,22 @@
 # Installation
 
-Target: a Wazuh **4.14.x manager** with its indexer and dashboard. Wazuh 5 is not supported; see [WAZUH5.md](WAZUH5.md).
+This repository supports two deployment modes:
 
-## 1. Copy the repository
+| Wazuh | Mode | Guide |
+|---|---|---|
+| **4.14.x** | CDB + rules + integratord | This page, first section |
+| **5.x** | Sync + retro-hunt findings | [WAZUH5.md](WAZUH5.md) |
+
+## Wazuh 4.14.x
+
+### 1. Copy the repository
 
 ```bash
 sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
 cd /opt/wazuh-stix-taxii
 ```
 
-## 2. Install the integration
+### 2. Install the integration
 
 ```bash
 sudo ./install.sh --interval 15
@@ -36,7 +43,7 @@ Useful options:
 --dry-run            print changes only
 ```
 
-## 3. Configure TAXII and indexer access
+### 3. Configure TAXII and indexer access
 
 Edit `/var/ossec/etc/wazuh-stix-taxii/config.json`:
 
@@ -49,8 +56,6 @@ Edit `/var/ossec/etc/wazuh-stix-taxii/config.json`:
     "verify_ssl": true
   },
   "output": {
-    "lists_dir": "/var/ossec/etc/lists",
-    "analysisd_socket": "/var/ossec/queue/sockets/analysis",
     "indexer": {
       "enabled": true,
       "url": "https://127.0.0.1:9200",
@@ -63,12 +68,12 @@ Edit `/var/ossec/etc/wazuh-stix-taxii/config.json`:
 }
 ```
 
-- `server_url` is the TAXII **discovery** URL, not the API root.
+- `server_url` is the TAXII discovery URL, not the API root.
 - Leave `collections` empty to sync all readable collections.
-- `output.indexer` is required for the two dashboards.
+- `output.indexer` is required for the dashboards.
 - Keep the file at mode `640 root:wazuh`.
 
-## 4. Validate and first sync
+### 4. Validate and first sync
 
 ```bash
 sudo ./verify.sh
@@ -78,19 +83,14 @@ sudo -u wazuh env PYTHONPATH=/var/ossec/wazuh-stix-taxii \
   --config /var/ossec/etc/wazuh-stix-taxii/config.json --full
 ```
 
-The first sync writes the SQLite store, the CDB lists, the indexer documents,
-and triggers an analysisd ruleset hot reload.
-
-## 5. Load the rules once
+### 5. Load the rules once
 
 ```bash
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo /var/ossec/bin/wazuh-control restart
 ```
 
-After this, the timer performs future syncs without restarting the manager.
-
-## 6. Import dashboards
+### 6. Import dashboards
 
 ```bash
 DASHBOARD_URL=https://127.0.0.1:5601 \
@@ -99,9 +99,7 @@ DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
 ./dashboard/import_dashboards.sh
 ```
 
-The import uses the dashboard saved-objects API and `overwrite=true`.
-
-## 7. Verify automation
+### 7. Verify automation
 
 ```bash
 systemctl status wazuh-stix-taxii-sync.timer
@@ -110,8 +108,24 @@ journalctl -u wazuh-stix-taxii-sync.service -n 50
 tail -f /var/log/wazuh-stix-taxii/sync.log
 ```
 
+## Wazuh 5.x
+
+```bash
+sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
+cd /opt/wazuh-stix-taxii
+sudo ./install.sh --interval 15
+sudo vi /etc/wazuh-stix-taxii/config.json
+```
+
+The top-level installer auto-detects `/var/wazuh-manager` and installs the
+retro-hunt findings mode. See [WAZUH5.md](WAZUH5.md) for the full sequence,
+including dashboard import and limitations.
+
 ## Idempotency and rollback
 
-- Re-running `install.sh` updates installed code and preserves `config.json`.
-- `uninstall.sh` removes installed files and the timer.
-- `uninstall.sh --purge` also removes config, state database, CDB lists, and logs.
+- Re-running the Wazuh 4.x installer updates installed code and preserves
+  `config.json`.
+- Re-running the Wazuh 5 installer updates the package and preserves
+  `/etc/wazuh-stix-taxii/config.json`.
+- `uninstall.sh` removes installed files and systemd units.
+- `uninstall.sh --purge` also removes config/state/logs.

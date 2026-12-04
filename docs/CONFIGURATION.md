@@ -80,3 +80,20 @@ Keep the file `640 root:wazuh` because it contains TAXII and indexer secrets.
 
 If the TAXII server uses custom certificates, set `taxii.ca_bundle` to the CA
 path and keep `verify_ssl` enabled.
+
+## Wazuh 5 retro-hunt
+
+The `wazuh5` block activates the Wazuh 5 adapter:
+
+| Key | Description |
+|---|---|
+| `wazuh5.enabled` | Enable Wazuh 5 retro-hunt findings mode |
+| `wazuh5.events_indices` | Event data stream patterns, default `wazuh-events-v5-*` |
+| `wazuh5.findings_index` | Write target, default `wazuh-findings-v5-system-activity` |
+| `wazuh5.lookback_hours` | How far back each run searches events |
+| `wazuh5.batch_size` | Events requested per query |
+| `wazuh5.max_events` | Maximum findings written per run |
+| `wazuh5.rule_id`, `rule_name`, `rule_level` | Metadata used on generated findings |
+
+The sync still writes CDB source files in Wazuh 5 mode for compatibility and
+debugging, but Wazuh 5 itself uses the indexer findings path, not CDB.

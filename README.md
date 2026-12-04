@@ -1,84 +1,131 @@
-# Wazuh STIX/TAXII — Native Threat Intelligence Integration
+# Wazuh STIX/TAXII
+
+**Turn TAXII threat intelligence into native Wazuh findings — on Wazuh 4.14.x and Wazuh 5.x.**
 
 [![Wazuh 4.14.x](https://img.shields.io/badge/Wazuh-4.14.x-005571?style=flat-square)](https://wazuh.com/)
+[![Wazuh 5.x](https://img.shields.io/badge/Wazuh-5.x-005571?style=flat-square)](https://wazuh.com/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-6f42c1?style=flat-square)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![TAXII 2.1](https://img.shields.io/badge/TAXII-2.1-6f42c1?style=flat-square)](https://oasis-open.github.io/cti-documentation/taxii/intro)
 [![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-success?style=flat-square)](LICENSE)
 
-Wazuh STIX/TAXII is a lightweight, production-oriented threat intelligence integration designed to bring standardized cyber threat intelligence directly into the Wazuh detection engine.
+A lean, production-oriented STIX 2.1 / TAXII 2.1 integration for **Wazuh**.
+It pulls indicators from any TAXII 2.1 server, turns them into local detection
+data, and gives analysts two dashboards: intelligence coverage and IOC matches.
 
-Built for security operations teams, the integration enables automated intelligence ingestion, local IOC correlation, contextual alert enrichment, and centralized threat intelligence visibility — without introducing unnecessary infrastructure or external API dependencies into the detection pipeline.
+```text
+TAXII 2.1 feed  →  SQLite + indexer  →  Wazuh detection  →  findings + dashboards
+```
 
-By leveraging STIX 2.1, TAXII 2.1, and native Wazuh CDB lists, organizations can transform external threat intelligence into operational security detections across their monitored infrastructure.
+## Why this exists
 
-## Contextual Alert Enrichment
+Wazuh is excellent at collecting and correlating telemetry. Threat intelligence
+usually arrives as STIX/TAXII, but Wazuh does not ship a native TAXII client.
+The usual workarounds add either a full OpenCTI stack, a MISP hop, or a fragile
+cron-and-CSV script.
 
-Transform basic IOC matches into intelligence-enriched security alerts.
-Matched events are enriched with contextual information to support faster security investigations and more informed analyst decisions.
-Enrichment includes:
-- Matched indicator value.
-- Threat intelligence source.
-- Indicator confidence score.
-- STIX object identifier.
-- Original security event context.
+This project closes that gap without adding a second SOC platform:
+
+- **TAXII in, Wazuh out.** One sync engine moves indicators from any TAXII 2.1
+  discovery endpoint into the manager you already run.
+- **Native on 4.14.x.** CDB lists, analysisd rules, and integratord enrichment —
+  no per-alert call to an external TI API.
+- **Works on 5.x too.** Wazuh 5 removed integratord and CDB lists, so the Wazuh 5
+  mode runs a scheduled retro-hunt and writes native WCS findings.
+- **Small footprint.** Python standard library only. No Docker, PostgreSQL,
+  Redis, Celery, or vendor agent required.
 
 ## Compatibility
 
-| Wazuh version | Status | Notes |
+| Wazuh version | Detection path | Status |
 |---|---|---|
-| **4.14.x** | ✅ Supported and tested | CDB lists, integratord, and the bundled dashboards are designed for this branch |
-| **5.0.0-rc2** | ❌ Not supported | Tested in a single-node lab. Wazuh 5 removes `<integration>` and CDB lists, uses content management/KVDB and WCS findings indices, and has a different manager layout |
+| **4.14.x** | CDB lists + analysisd rules + integratord | ✅ Supported and tested |
+| **5.x** | TAXII sync + scheduled retro-hunt → WCS findings | ✅ Supported and tested on 5.0.0-rc2 |
 
-The TAXII sync library itself runs on Wazuh 5 Python (17 test indicators indexed
-successfully), but the installer and detection path intentionally stop on
-Wazuh 5. See **[docs/WAZUH5.md](docs/WAZUH5.md)** for the full test report and
-the changes a Wazuh 5 adapter would require.
+Wazuh 5 removed `<integration>` and CDB lists. In Wazuh 5 mode, the timer runs
+the TAXII sync and then a retro-hunt that compares events in
+`wazuh-events-v5-*` with the local indicator store and writes findings to
+`wazuh-findings-v5-*`. Wazuh 5's built-in CTI continues to provide Wazuh-owned
+inline intelligence; this mode adds external TAXII feeds.
 
-## Requirements
+See **[docs/WAZUH5.md](docs/WAZUH5.md)** for the Wazuh 5 architecture,
+limitations, and test evidence.
 
-- Wazuh manager **4.14.x**, installed at `/var/ossec`.
-- Wazuh indexer and dashboard reachable from the manager.
-- Network access to a **TAXII 2.1** server.
-- Python **3.8+**. The Wazuh-bundled Python is used automatically by the timer.
-- Root access for installation and for the initial ruleset restart.
+## At a glance
+
+| | |
+|---|---|
+| **Input** | TAXII 2.1 discovery URL; basic, bearer, or no auth |
+| **Indicator store** | SQLite + `wazuh-stix-taxii-indicators*` indexer documents |
+| **Wazuh 4.14.x detection** | Native CDB rules `100790` and `100800–100832` + integratord enrichment |
+| **Wazuh 5.x detection** | Scheduled retro-hunt → WCS findings `wazuh-findings-v5-*` |
+| **Automation** | `systemd` timer, default every 15 minutes |
+| **Dashboards** | Threat Intelligence (STIX/TAXII) + IOC Matches |
+| **Dependencies** | Python 3.8+ standard library only |
 
 ## Quick start
 
-Run these commands **on the Wazuh manager**:
+### Wazuh 4.14.x
 
 ```bash
 sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
 cd /opt/wazuh-stix-taxii
 
-# 1. Install the package, rules, CDB placeholders, timer, and integration block.
+# 1. Install package, rules, CDB placeholders, timer, and ossec.conf integration.
 sudo ./install.sh --interval 15
 
 # 2. Add your TAXII endpoint, credentials, and indexer access.
 sudo vi /var/ossec/etc/wazuh-stix-taxii/config.json
 
-# 3. Validate the configuration, then run the first full sync.
+# 3. Validate, then run the first full sync.
 sudo ./verify.sh
 sudo -u wazuh env PYTHONPATH=/var/ossec/wazuh-stix-taxii \
   /var/ossec/framework/python/bin/python3 -m wazuh_stix_taxii.sync \
   --config /var/ossec/etc/wazuh-stix-taxii/config.json --full
 
-# 4. Restart once so analysisd loads the new rule file.
+# 4. Restart once so analysisd loads the new rules.
 sudo /var/ossec/bin/wazuh-control restart
 
-# 5. Import both dashboards.
+# 5. Import both Wazuh 4.x dashboards.
 DASHBOARD_URL=https://127.0.0.1:5601 \
 DASHBOARD_USER=admin DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
 ./dashboard/import_dashboards.sh
 ```
 
-Open **Wazuh Dashboard → Dashboards** and select:
+Open **Wazuh Dashboard → Dashboards**:
 
 - **Threat Intelligence (STIX/TAXII)**
 - **IOC Matches — Wazuh alerts (STIX/TAXII)**
 
-For prerequisites, manual `ossec.conf` snippets, and troubleshooting, see
-[docs/INSTALL.md](docs/INSTALL.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+### Wazuh 5.x
+
+The same top-level installer auto-detects Wazuh 5 and selects the retro-hunt
+findings mode. There is no `ossec.conf`, CDB, rules, or integratord step:
+
+```bash
+sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
+cd /opt/wazuh-stix-taxii
+sudo ./install.sh --interval 15
+sudo vi /etc/wazuh-stix-taxii/config.json   # TAXII + indexer credentials
+
+sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+  /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.sync \
+  --config /etc/wazuh-stix-taxii/config.json --full
+sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+  /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
+  --config /etc/wazuh-stix-taxii/config.json
+
+# Import the Wazuh 5 dashboards.
+NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
+DASHBOARD_URL=https://127.0.0.1:443 \
+DASHBOARD_USER=admin DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
+./dashboard/import_dashboards.sh
+```
+
+Open:
+
+- **Threat Intelligence (STIX/TAXII)**
+- **IOC Matches — Wazuh findings (STIX/TAXII)**
 
 ## Dashboard previews
 
@@ -91,32 +138,123 @@ view to check before you trust the detections.
 
 ### IOC Matches — Wazuh alerts (STIX/TAXII)
 
-Matched alerts, affected agents, rule levels, and matched indicators — the view
-to open when an IOC rule fires.
+Wazuh 4.14.x matched alerts, affected agents, rule levels, and matched indicators.
 
 ![IOC Matches — Wazuh alerts (STIX/TAXII) dashboard](docs/images/ioc-matches-dashboard.png)
 
+### IOC Matches — Wazuh findings (Wazuh 5)
+
+Wazuh 5 mode converts TAXII matches into native WCS findings, so the same
+investigation workflow is available without integratord or CDB lists.
+
+![IOC Matches — Wazuh 5 findings](docs/images/wazuh5-ioc-matches-dashboard.png)
+
 ## How it works
 
-1. **Sync** — the systemd timer runs `wazuh_stix_taxii.sync`, which discovers
-   TAXII collections, fetches indicators, and stores them in SQLite.
-2. **Publish** — supported observables are written to five CDB source lists and
-   indexed into `wazuh-stix-taxii-indicators*`.
+### Wazuh 4.14.x
+
+1. **Sync** — the systemd timer runs `wazuh_stix_taxii.sync`, discovering TAXII
+   collections and storing indicators in SQLite.
+2. **Publish** — supported observables are written to five CDB lists and indexed
+   into `wazuh-stix-taxii-indicators*`.
 3. **Reload** — analysisd reloads the CDB lists through its control socket, so
    new indicators are live within seconds.
-4. **Detect** — as Wazuh processes events, rules `100790` and `100800–100832`
-   match IPs, domains, URLs, hashes, and emails against the lists.
+4. **Detect** — rules `100790` and `100800–100832` match IPs, domains, URLs,
+   hashes, and emails against the lists.
 5. **Enrich** — Wazuh integratord re-injects a structured alert containing the
    matched indicator, feed, confidence, and STIX identifier.
-6. **Investigate** — the two dashboards summarise both intelligence coverage and
-   real detections across agents.
+6. **Investigate** — the two dashboards summarise coverage and real detections.
+
+### Wazuh 5.x
+
+1. **Sync** — the timer runs the same TAXII sync into SQLite and
+   `wazuh-stix-taxii-indicators*`.
+2. **Retro-hunt** — `wazuh_stix_taxii.retrohunt` queries
+   `wazuh-events-v5-*` for the active IOC values.
+3. **Findings** — matches are written to `wazuh-findings-v5-*` with WCS fields
+   such as `threat.feed.name`, `threat.indicator.*`, and the original event
+   context.
+4. **Investigate** — the Wazuh 5 version of both dashboards reads those findings.
+
+## Requirements
+
+- Wazuh manager **4.14.x** at `/var/ossec`, or **Wazuh 5.x** at
+  `/var/wazuh-manager`.
+- Wazuh indexer and dashboard reachable from the manager.
+- Network access to a **TAXII 2.1** server.
+- Python **3.8+**; both installers use the Wazuh-bundled Python.
+- Root access for installation (and one initial ruleset restart on Wazuh 4.x).
+
+## Repository layout
+
+```text
+.
+├── install.sh                     # auto-detects Wazuh 4.x / 5.x
+├── verify.sh                      # config, lists, or Wazuh 5 findings checks
+├── uninstall.sh
+├── src/wazuh_stix_taxii/          # TAXII client, STIX parser, sync, retro-hunt, writers
+├── integration/
+│   ├── install.sh                 # Wazuh 4.x (CDB + integratord)
+│   ├── install-wazuh5.sh          # Wazuh 5.x (sync + retro-hunt)
+│   ├── custom-stix-taxii.py       # Wazuh 4.x integratord launcher
+│   ├── rules/100800-stix-taxii_rules.xml
+│   ├── systemd/                   # Wazuh 4.x / 5.x sync units
+│   ├── tools/configure_ossec.py
+│   └── ossec.conf.example
+├── config/
+│   ├── config.example.json        # Wazuh 4.x
+│   └── wazuh5.example.json        # Wazuh 5.x
+├── dashboard/
+│   ├── wazuh-stix-taxii-dashboards.ndjson
+│   ├── wazuh-stix-taxii-dashboards-wazuh5.ndjson
+│   └── import_dashboards.sh
+└── docs/
+    ├── INSTALL.md
+    ├── DASHBOARDS.md
+    ├── CONFIGURATION.md
+    ├── TROUBLESHOOTING.md
+    └── WAZUH5.md
+```
+
+## Documentation
+
+| Guide | What it covers |
+|---|---|
+| [Installation](docs/INSTALL.md) | Prerequisites, Wazuh 4.x and 5.x install paths, first sync |
+| [Dashboards](docs/DASHBOARDS.md) | Both dashboard sets, import, and data requirements |
+| [Configuration](docs/CONFIGURATION.md) | TAXII, indicator, output, store, logging, and Wazuh 5 options |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Auth/TLS, empty data, timer failures, Wazuh 5 findings |
+| [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, limitations, and test evidence |
+
+## Security notes
+
+- `config.json` holds TAXII and indexer credentials. Keep it `640 root:wazuh`
+  (or `root:wazuh-manager` on Wazuh 5).
+- Never commit a real `config.json`, state, logs, or database files.
+- Prefer a read-only TAXII account and a dedicated Wazuh indexer account.
+- Keep `taxii.verify_ssl=true` in production. Use a CA bundle for private TAXII
+  servers instead of disabling verification.
+- Wazuh 5 mode writes to the findings data stream with the configured indexer
+  account; scope that account to the required indices where possible.
 
 ## Uninstall
 
 ```bash
 sudo ./uninstall.sh          # remove installed files; keep config and data
-sudo ./uninstall.sh --purge  # also remove config, state, CDB lists, and logs
+sudo ./uninstall.sh --purge  # also remove config, state, lists, and logs
 ```
+
+## Related work
+
+If your environment is already built around OpenCTI, also look at:
+
+- [federicofantini/Wazuh-TI](https://github.com/federicofantini/Wazuh-TI) —
+  OpenCTI TAXII ingestion and retro-hunting with Django/Celery.
+- [hawkteam404/wazuh-opencti](https://github.com/hawkteam404/wazuh-opencti) —
+  Wazuh integratord lookup against OpenCTI STIX indicators.
+
+This project is intentionally narrower: a generic, dependency-light TAXII
+client with native Wazuh detection for both major Wazuh generations.
 
 ## License
 

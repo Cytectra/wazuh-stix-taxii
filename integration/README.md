@@ -21,3 +21,10 @@ creates empty CDB placeholders (analysisd fails if registered lists are
 missing), and does not overwrite an existing `config.json`.
 
 See `../docs/INSTALL.md` for the full installation sequence.
+
+## Wazuh 5
+
+Use the top-level `../install.sh` on a Wazuh 5 manager. It dispatches to
+`install-wazuh5.sh`, which installs the sync + retro-hunt findings mode and does
+not touch `wazuh-manager.conf`, CDB lists, rules, or integratord. See
+`../docs/WAZUH5.md`.

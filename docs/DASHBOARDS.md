@@ -1,56 +1,38 @@
 # Dashboards
 
-`dashboard/wazuh-stix-taxii-dashboards.ndjson` contains 27 saved objects and
-two dashboards:
+Two dashboard sets are provided.
 
-1. **Threat Intelligence (STIX/TAXII)**
-2. **IOC Matches — Wazuh alerts (STIX/TAXII)**
+| Wazuh | File | Dashboard names |
+|---|---|---|
+| **4.14.x** | `wazuh-stix-taxii-dashboards.ndjson` | **Threat Intelligence (STIX/TAXII)**, **IOC Matches — Wazuh alerts (STIX/TAXII)** |
+| **5.x** | `wazuh-stix-taxii-dashboards-wazuh5.ndjson` | **Threat Intelligence (STIX/TAXII)**, **IOC Matches — Wazuh findings (STIX/TAXII)** |
 
-The file also imports the index patterns:
+Each file contains 27 saved objects, including the index patterns.
 
-- `wazuh-stix-taxii-indicators*` — indicator documents written by the sync
-- `wazuh-alerts-*` — matched Wazuh alerts
+## Wazuh 4.14.x
 
-## Threat Intelligence (STIX/TAXII)
+Data views:
 
-Use this dashboard to verify feed health and indicator coverage:
+- `wazuh-stix-taxii-indicators*` — indicator documents written by the sync.
+- `wazuh-alerts-*` — alerts grouped by `rule.groups: stix_taxii`.
 
-- indicator documents and distinct STIX indicators
-- active feeds, expiring-within-7-days, active/expiring/expired split
-- indicators by observable type and by feed
-- confidence distribution
-- first-seen timeline
-- top feeds and labels
-- **Indicator explorer** and **Expiring indicators** saved searches
+The IOC dashboard shows matched alerts, affected agents, rule levels, and
+matched indicators.
 
-Data source: `wazuh-stix-taxii-indicators`.
+## Wazuh 5.x
 
-## IOC Matches — Wazuh alerts (STIX/TAXII)
+Data views:
 
-Use this dashboard for detection operations:
+- `wazuh-stix-taxii-indicators*` — indicator documents written by the sync.
+- `wazuh-findings-v5-*` — WCS findings written by the retro-hunt.
 
-- IOC match alert count and timeline
-- matched alerts list
-- reporting agents and affected original agents
-- distinct matched indicators
-- matches grouped by rule level
-- **IOC match alerts** saved search filtered with
-  `rule.groups: stix_taxii`
-- **Matched IOC details** saved search
-
-Data source: `wazuh-alerts-*`.
-
-## Preview
-
-### Threat Intelligence (STIX/TAXII)
-
-![Threat Intelligence dashboard](images/threat-intelligence-dashboard.png)
-
-### IOC Matches — Wazuh alerts (STIX/TAXII)
-
-![IOC Matches dashboard](images/ioc-matches-dashboard.png)
+The IOC dashboard shows findings grouped by `event.dataset: stix_taxii`,
+including agent/host context, feed, indicator type, indicator value, matched
+field, and confidence.
 
 ## Import
+
+### Wazuh 4.14.x
 
 ```bash
 DASHBOARD_URL=https://127.0.0.1:5601 \
@@ -59,34 +41,70 @@ DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
 ./dashboard/import_dashboards.sh
 ```
 
-If your dashboard uses the all-in-one default, replace `5601` with `443`.
+### Wazuh 5.x
+
+```bash
+NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
+DASHBOARD_URL=https://127.0.0.1:443 \
+DASHBOARD_USER=admin \
+DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
+./dashboard/import_dashboards.sh
+```
+
 The import is idempotent and uses `overwrite=true`.
 
 Manual alternative:
 
 1. Wazuh Dashboard → **Dashboards Management** → **Saved Objects**
-2. **Import** → select
-   `dashboard/wazuh-stix-taxii-dashboards.ndjson`
+2. **Import** → select the matching NDJSON file.
 3. Choose overwrite when prompted.
 
-## Requirements for populated panels
+## Data requirements
 
-- The first sync must have run with `output.indexer.enabled=true`.
-- `wazuh-stix-taxii-indicators` must exist in the indexer.
-- For IOC Matches, at least one alert must match rules
-  `100790` or `100800–100832`.
-- The dashboard user needs read access to both index patterns.
+- Wazuh 4.x: the first sync must run with `output.indexer.enabled=true` and
+  `rule.groups: stix_taxii` must exist in `wazuh-alerts-*`.
+- Wazuh 5.x: the sync and retro-hunt must run; findings are written to
+  `wazuh-findings-v5-system-activity`.
+- Both modes require `wazuh-stix-taxii-indicators*` for the Threat Intelligence
+  dashboard.
 
 ## Troubleshooting empty panels
+
+Wazuh 4.x:
 
 ```bash
 curl -k -u admin:'INDEXER_PASSWORD' \
   'https://127.0.0.1:9200/wazuh-stix-taxii-indicators/_count'
-
 curl -k -u admin:'INDEXER_PASSWORD' \
   'https://127.0.0.1:9200/wazuh-alerts-*/_search?q=rule.groups:stix_taxii&size=1'
 ```
 
-If the count is zero, run the sync and check
-`/var/log/wazuh-stix-taxii/sync.log`. If alerts are zero, validate rules
-`100800-stix-taxii_rules.xml` and trigger a test IOC alert.
+Wazuh 5.x:
+
+```bash
+curl -k -u admin:'INDEXER_PASSWORD' \
+  'https://127.0.0.1:9200/wazuh-stix-taxii-indicators/_count'
+curl -k -u admin:'INDEXER_PASSWORD' \
+  'https://127.0.0.1:9200/wazuh-findings-v5-*/_search?q=event.dataset:stix_taxii&size=1'
+```
+
+If a count is zero, run the sync/retro-hunt and check
+`/var/log/wazuh-stix-taxii/sync.log`.
+
+## Preview
+
+### Threat Intelligence (STIX/TAXII)
+
+![Threat Intelligence dashboard](images/threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh alerts (STIX/TAXII) — Wazuh 4.14.x
+
+![IOC Matches dashboard](images/ioc-matches-dashboard.png)
+
+### Threat Intelligence (STIX/TAXII) — Wazuh 5.x
+
+![Wazuh 5 Threat Intelligence dashboard](images/wazuh5-threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh findings — Wazuh 5.x
+
+![Wazuh 5 IOC Matches dashboard](images/wazuh5-ioc-matches-dashboard.png)

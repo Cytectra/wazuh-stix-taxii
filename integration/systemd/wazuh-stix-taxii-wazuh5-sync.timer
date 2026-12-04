@@ -1,0 +1,13 @@
+[Unit]
+Description=Run Wazuh 5 STIX/TAXII sync + IOC retro-hunt every 15 minutes
+Documentation=file:/var/wazuh-manager/wazuh-stix-taxii/README.md
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+RandomizedDelaySec=30
+Persistent=true
+Unit=wazuh-stix-taxii-wazuh5-sync.service
+
+[Install]
+WantedBy=timers.target

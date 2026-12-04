@@ -1,97 +1,163 @@
-# Wazuh 5 compatibility test
+# Wazuh 5 mode
 
-## Result
+Wazuh 5 is supported through a **retro-hunt findings** adapter. This page
+explains why the mode exists, how it works, how to install it, and what was
+tested.
 
-**Wazuh 5 is not supported by this repository.** The TAXII ingestion library
-runs on Wazuh 5 Python, but the Wazuh 4.x detection and dashboard design does
-not map to Wazuh 5 without a separate adapter.
+Tested on **Wazuh 5.0.0-rc2** (single-node Docker: manager, indexer, dashboard).
 
-Tested on **Wazuh 5.0.0-rc2**, single-node Docker deployment
-(manager + indexer + dashboard), on 2026-12-04.
+## Why a separate mode?
 
-## What passed
+Wazuh 5 removed the components the Wazuh 4.x integration depends on:
 
-### The sync library runs
+- `<integration>` / Wazuh integratord: removed.
+- CDB lists: replaced by KVDBs managed by content management.
+- Rules and decoders: created through content management, not copied as files.
+- Alert schema: Wazuh 5 writes WCS **findings** to
+  `wazuh-findings-v5-*`, not the 4.x `wazuh-alerts-*` documents.
 
-The unchanged `wazuh_stix_taxii` package was copied into the Wazuh 5 manager
-and run with the Wazuh 5 framework Python against the lab TAXII feed:
+Copying the 4.x XML rules and CDB files into Wazuh 5 does not work. The Wazuh 5
+adapter therefore uses a different detection path that fits Wazuh 5's native
+data model.
 
-```text
-collections : 3 ok, 0 failed
-objects     : 25 total, 18 indicators
-CDB lists   : 17 keys written to an isolated /tmp test directory
-indexer     : 17 documents indexed into wazuh-stix-taxii-indicators
-```
-
-The **Threat Intelligence (STIX/TAXII)** dashboard imported successfully and
-rendered the 17 indicators in Wazuh 5:
-
-![Wazuh 5 Threat Intelligence dashboard](images/wazuh5-threat-intelligence.png)
-
-### Dashboard import
-
-The existing saved-objects NDJSON imported into Wazuh 5 without errors:
+## Architecture
 
 ```text
-[import] success=True objects=27 errors=0
+TAXII 2.1 server
+      │ scheduled sync (same TAXII client)
+      ▼
+SQLite + wazuh-stix-taxii-indicators* index
+      │
+      │ retro-hunt every timer run
+      ▼
+wazuh-events-v5-*  ── match ──►  wazuh-findings-v5-*
+                                      │
+                                      ▼
+                    Wazuh 5 findings dashboards
 ```
 
-## What failed
+The retro-hunt:
 
-### Installer preflight
+1. reads active indicators from the local SQLite store;
+2. queries Wazuh 5 event data streams for matching WCS fields:
+   - IPs: `source.ip`, `destination.ip`, `client.ip`, `server.ip`, `host.ip`
+   - domains: `dns.question.name`, `url.domain`, host/source/destination domains
+   - URLs: `url.full`, `url.original`, `http.url`
+   - hashes: `file.hash.*`, `process.hash.*`
+   - emails: `email.from.address`, `email.to.address`, `user.email`
+3. writes one native WCS finding per matched indicator/event pair to
+   `wazuh-findings-v5-system-activity`.
 
-Wazuh 5 uses different paths and has no `/var/ossec` tree:
+Findings include `threat.feed.name`, `threat.indicator.*`,
+`threat.enrichments.matched.*`, `wazuh.integration.name`, agent/host context,
+and the original event fields.
 
-```text
-[fail] Wazuh directory not found: /var/ossec
+## Install
+
+```bash
+sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
+cd /opt/wazuh-stix-taxii
+sudo ./install.sh --interval 15
 ```
 
-With `WAZUH_HOME=/var/wazuh-manager`, the installer still cannot proceed:
+The top-level installer detects Wazuh 5 and calls
+`integration/install-wazuh5.sh`. It installs:
 
-```text
-[fail] ossec.conf not found: /var/wazuh-manager/etc/ossec.conf
+- package: `/var/wazuh-manager/wazuh-stix-taxii/`
+- config: `/etc/wazuh-stix-taxii/config.json` (from `config/wazuh5.example.json`)
+- state/lists/log directories
+- `wazuh-stix-taxii-wazuh5-sync.service` and `.timer` (when systemd is running)
+
+It does **not** edit `wazuh-manager.conf`, install rules/CDB files, or install
+integratord.
+
+Configure TAXII and indexer access in `/etc/wazuh-stix-taxii/config.json`:
+
+```json
+{
+  "taxii": {
+    "server_url": "https://taxii.example.com/taxii2/",
+    "auth": {"type": "basic", "username": "USER", "password": "PASSWORD"},
+    "verify_ssl": true
+  },
+  "output": {
+    "indexer": {
+      "enabled": true,
+      "url": "https://127.0.0.1:9200",
+      "username": "admin",
+      "password": "INDEXER_PASSWORD",
+      "verify_ssl": false
+    }
+  },
+  "wazuh5": {
+    "enabled": true,
+    "events_indices": ["wazuh-events-v5-*"],
+    "findings_index": "wazuh-findings-v5-system-activity",
+    "lookback_hours": 24
+  }
+}
 ```
 
-The actual Wazuh 5 file is `/etc/wazuh-manager/wazuh-manager.conf`.
+Keep the file `640 root:wazuh-manager`.
 
-### Detection path is not compatible
+## First run
 
-Wazuh 5 introduces breaking architectural changes:
+```bash
+sudo ./verify.sh
 
-- `<integration>` was removed. Integratord enrichment does not exist; Wazuh 5
-  uses Alerting monitors + Notifications channels.
-- CDB lists are replaced by **KVDBs**, managed through content management.
-- Custom rules, decoders, and lists are created through content management,
-  not by copying XML files into the manager installation.
-- The manager layout moved from `/var/ossec` to `/var/wazuh-manager` and
-  `/etc/wazuh-manager`.
-- Alerts/findings use WCS findings indices such as `wazuh-findings-v5-*`;
-  `wazuh-alerts-*` and the `rule.groups: stix_taxii` query from the 4.x
-  dashboard do not exist.
-- Wazuh 5 already has native **Wazuh CTI** IOCs/content, which is a different
-  model from importing an external TAXII feed.
+sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+  /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.sync \
+  --config /etc/wazuh-stix-taxii/config.json --full
 
-The **IOC Matches — Wazuh alerts (STIX/TAXII)** dashboard imports, but has no
-data in Wazuh 5 because there is no `wazuh-alerts-*` data view and the 4.x
-integratord enrichment does not run:
+sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+  /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
+  --config /etc/wazuh-stix-taxii/config.json
+```
 
-![Wazuh 5 IOC Matches dashboard](images/wazuh5-ioc-matches.png)
+The timer runs both commands every configured interval (default 15 minutes).
 
-## What a Wazuh 5 adapter would need
+## Dashboards
 
-1. Publish indicators to Wazuh 5 **KVDB** through the content management API.
-2. Convert the CDB rules into Wazuh 5 rules/detectors with KVDB lookups, loaded
-   into a custom content space.
-3. Replace integratord enrichment with Wazuh 5 findings/alerting behavior.
-4. Rebuild dashboards against WCS fields and `wazuh-findings-v5-*`.
-5. Change installer paths/configuration to `/etc/wazuh-manager/...` and remove
-   `ossec.conf`/`wazuh-control` assumptions.
+```bash
+NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
+DASHBOARD_URL=https://127.0.0.1:443 \
+DASHBOARD_USER=admin DASHBOARD_PASS='YOUR_DASHBOARD_PASSWORD' \
+./dashboard/import_dashboards.sh
+```
 
-Until that adapter exists, use this repository with **Wazuh 4.14.x** only.
+Open:
 
-## Test environment
+- **Threat Intelligence (STIX/TAXII)** — indicator coverage from the index.
+- **IOC Matches — Wazuh findings (STIX/TAXII)** — WCS findings from the retro-hunt.
 
-- Wazuh manager, indexer, and dashboard: `5.0.0-rc2` Docker images
-- Dashboard: `https://localhost:5443` (test lab)
-- TAXII source: local mock TAXII 2.1 feed
-- Instance was deployed only for compatibility testing; no production data was used.
+### Verified result
+
+- TAXII sync: **17 indicators indexed**
+- Retro-hunt: **3 findings** from a synthetic Wazuh 5 event containing a matching
+  domain, IPv4, and URL
+- Dashboards imported: **27 saved objects, 0 errors**
+- Wazuh 5 IOC dashboard displayed the findings and per-indicator breakdown
+
+![Wazuh 5 IOC Matches dashboard](images/wazuh5-ioc-matches-dashboard.png)
+
+![Wazuh 5 Threat Intelligence dashboard](images/wazuh5-threat-intelligence-dashboard.png)
+
+## Limitations
+
+- This is **scheduled detection**, not inline integratord enrichment. Wazuh 5
+  does not support integratord.
+- Findings are written by the retro-hunt; they are not produced by a Wazuh 5
+  Security Analytics detector.
+- Wazuh 5's native CTI handles Wazuh-owned IOCs inline. This adapter is for
+  **external TAXII feeds**.
+- The Wazuh 5 dashboard uses WCS findings fields; 4.x `rule.*` fields are not
+  used.
+- Full native content-management integration (custom KVDBs, decoders, rules,
+  detectors in the Custom space) is a future enhancement, not part of this mode.
+
+## Uninstall
+
+```bash
+sudo ./uninstall.sh          # remove package/systemd units; keep config/data
+sudo ./uninstall.sh --purge  # also remove config/logs
+```

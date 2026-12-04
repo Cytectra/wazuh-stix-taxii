@@ -1,0 +1,17 @@
+[Unit]
+Description=Wazuh 5 STIX/TAXII sync + IOC retro-hunt
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.sync --config /etc/wazuh-stix-taxii/config.json
+ExecStartPost=/var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt --config /etc/wazuh-stix-taxii/config.json
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

@@ -927,6 +927,74 @@ class IndexerClient:
         _, payload = self._request("POST", f"/{self.index}/_search", body=body)
         return payload if isinstance(payload, dict) else {}
 
+    def search_index(self, index: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        """Search an arbitrary index/data stream (used by Wazuh 5 retro-hunt)."""
+        _, payload = self._request("POST", f"/{index}/_search", body=body)
+        return payload if isinstance(payload, dict) else {}
+
+    def bulk_index_documents(
+        self, index: str, docs: Iterable[Dict[str, Any]], batch_size: Optional[int] = None,
+        op_type: str = "index",
+    ) -> Dict[str, Any]:
+        """Bulk-index into an explicit index/data stream (Wazuh 5 findings).
+
+        Data streams require ``op_type="create"``; duplicate deterministic IDs
+        are reported as skipped, not as a fatal failure.
+        """
+        batch_size = int(batch_size or self.batch_size)
+        stats: Dict[str, Any] = {"attempted": 0, "indexed": 0, "skipped": 0, "failed": 0, "errors": []}
+        batch: List[Dict[str, Any]] = []
+
+        def flush() -> None:
+            if not batch:
+                return
+            lines: List[str] = []
+            for document in batch:
+                source = dict(document)
+                doc_id = source.pop("_id", None)
+                if not doc_id:
+                    doc_id = _fallback_doc_id(source)
+                action = {op_type: {"_index": index, "_id": doc_id}}
+                lines.append(json.dumps(action, separators=(",", ":"), default=str))
+                lines.append(json.dumps(source, separators=(",", ":"), default=str))
+            try:
+                _, response = self._request(
+                    "POST", "/_bulk", body=("\n".join(lines) + "\n").encode("utf-8"),
+                    content_type="application/x-ndjson",
+                )
+            except IndexerError:
+                raise
+            stats["attempted"] += len(batch)
+            if isinstance(response, dict):
+                for item in response.get("items") or []:
+                    action = None
+                    if isinstance(item, dict):
+                        for key in (op_type, "create", "index", "update"):
+                            if isinstance(item.get(key), dict):
+                                action = item[key]
+                                break
+                    status = _as_int(action.get("status"), 0) if isinstance(action, dict) else 0
+                    if 200 <= status < 300:
+                        stats["indexed"] += 1
+                    elif status == 409:
+                        stats["skipped"] = stats.get("skipped", 0) + 1
+                    else:
+                        stats["failed"] += 1
+                        if len(stats["errors"]) < 5:
+                            stats["errors"].append(action or item)
+            else:
+                stats["failed"] += len(batch)
+            batch.clear()
+
+        for document in docs:
+            if not isinstance(document, dict):
+                raise IndexerError("bulk_index_documents expects document dicts")
+            batch.append(document)
+            if len(batch) >= batch_size:
+                flush()
+        flush()
+        return stats
+
     # -- write helpers -----------------------------------------------------
     def ensure_template(self) -> Dict[str, Any]:
         """Create/update the composable index template (idempotent PUT)."""
