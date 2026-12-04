@@ -63,6 +63,25 @@ limitations, and test evidence.
 | **Dashboards** | Threat Intelligence (STIX/TAXII) + IOC Matches |
 | **Dependencies** | Python 3.8+ standard library only |
 
+## UI-managed feeds vs installer config
+
+There are two independent ways to run the integration. Pick one source of
+truth per feed:
+
+| Source | Where feed settings live | Who schedules sync |
+|---|---|---|
+| **Installer / CLI mode** | `config.json` on the Wazuh manager (Wazuh 4: `/var/ossec/etc/wazuh-stix-taxii/config.json`; Wazuh 5: `/etc/wazuh-stix-taxii/config.json`) | The installed systemd timer |
+| **Custom SOC console UI** | The `wazuh_soc` backend state database | The `wazuh_soc` scheduler |
+
+If you configure feeds in the **STIX/TAXII Feeds** UI, you do **not** need to
+edit `/var/ossec/etc/wazuh-stix-taxii/config.json`. That file is only used by
+the installer/CLI/systemd path in this repository. The UI backend stores feed
+credentials, interval, and last-sync state in its own database and runs the
+per-feed scheduler itself.
+
+Do not configure the same feed in both places: you would get two independent
+sync jobs and potentially two copies of the data.
+
 ## Quick start
 
 ### Wazuh 4.14.x

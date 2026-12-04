@@ -71,6 +71,10 @@ The top-level installer detects Wazuh 5 and calls
 It does **not** edit `wazuh-manager.conf`, install rules/CDB files, or install
 integratord.
 
+The Wazuh 5 CLI/timer reads `/etc/wazuh-stix-taxii/config.json`. If you are
+using the custom STIX/TAXII Feeds UI, the UI backend state is a separate source;
+do not configure the same feed in both places.
+
 Configure TAXII and indexer access in `/etc/wazuh-stix-taxii/config.json`:
 
 ```json

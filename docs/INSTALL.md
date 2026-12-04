@@ -7,6 +7,21 @@ This repository supports two deployment modes:
 | **4.14.x** | CDB + rules + integratord | This page, first section |
 | **5.x** | Sync + retro-hunt findings | [WAZUH5.md](WAZUH5.md) |
 
+## Configuration source: file or UI?
+
+The Wazuh 4.x instructions below use `config.json` because this repository
+installs a CLI/systemd integration. If feeds are managed from the custom
+**STIX/TAXII Feeds** UI, the backend stores those settings in its own state
+database, and this file is not used.
+
+Do not configure the same feed in both places. Pick either:
+
+- the installer + `config.json` path, or
+- the custom UI + its scheduler.
+
+Wazuh 5 uses `/etc/wazuh-stix-taxii/config.json`, not `/var/ossec`, because
+Wazuh 5 changed the manager layout.
+
 ## Wazuh 4.14.x
 
 ### 1. Copy the repository
