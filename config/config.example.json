@@ -1,0 +1,62 @@
+{
+  "taxii": {
+    "server_url": "https://opencti.example.com/taxii2/",
+    "api_root": null,
+    "collections": [],
+    "auth": {
+      "type": "basic",
+      "username": "CHANGE_ME",
+      "password": "CHANGE_ME"
+    },
+    "verify_ssl": true,
+    "ca_bundle": null,
+    "timeout": 60,
+    "page_limit": 1000,
+    "max_pages": 200,
+    "initial_added_after": null,
+    "proxy": null,
+    "retry": {
+      "attempts": 3,
+      "backoff": 2.0
+    }
+  },
+  "indicator": {
+    "min_confidence": 0,
+    "types": [
+      "ipv4-addr",
+      "ipv6-addr",
+      "domain-name",
+      "url",
+      "file",
+      "email-addr",
+      "x509-certificate"
+    ],
+    "ioc_expiration_days": 90,
+    "cidr_expand_max": 1024,
+    "strict_validation": true
+  },
+  "output": {
+    "lists_dir": "/var/ossec/etc/lists",
+    "list_prefix": "stix",
+    "reload_command": null,
+    "analysisd_socket": "/var/ossec/queue/sockets/analysis",
+    "indexer": {
+      "enabled": true,
+      "url": "https://127.0.0.1:9200",
+      "username": "admin",
+      "password": "CHANGE_ME",
+      "verify_ssl": false,
+      "index_prefix": "wazuh-stix-taxii-indicators",
+      "batch_size": 2000,
+      "retention_days": 30
+    }
+  },
+  "store": {
+    "path": "/var/ossec/etc/wazuh-stix-taxii/state/ti.db",
+    "keep_raw": false
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "/var/log/wazuh-stix-taxii/sync.log"
+  }
+}

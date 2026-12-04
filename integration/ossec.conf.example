@@ -1,0 +1,112 @@
+<!--
+  Wazuh STIX/TAXII integration - ossec.conf snippets (Wazuh manager 4.14.x)
+
+  These are the exact blocks that integration/install.sh adds to
+  /var/ossec/etc/ossec.conf (as managed marker blocks), and the same blocks you
+  can paste by hand.  Two separate insertions are needed because they belong to
+  two different ossec.conf sections:
+
+  1. <integration> is a top-level section (child of <ossec_config>).
+  2. <list> entries must be children of the existing <ruleset> section, because
+     that is where the manager's configuration parser looks for CDB lists
+     (src/config/ruleset-config.c).  A second <ruleset> section must NOT be
+     added: only one is expected.
+
+  After editing ossec.conf, restart the manager once so the rule file and the
+  new <integration> block are loaded:
+      /var/ossec/bin/wazuh-control restart
+  Verify the configuration first:
+      /var/ossec/bin/wazuh-analysisd -t
+  Subsequent TAXII sync runs do NOT restart the manager: the sync CLI applies
+  updated CDB lists with an analysisd hot reload through
+  /var/ossec/queue/sockets/analysis ("reload-ruleset", ~1 s; verified in
+  verification/05-hot-reload.txt).  See section 3 below.
+
+  Note on <options>: integratord writes the raw text of <options> to a temp
+  file and passes its path as argv[5]; custom-stix-taxii.py parses it as JSON.
+  Keep it on one line and valid JSON.  JSON keys understood by the script:
+      config_path, mode (inject|webhook|both), min_confidence,
+      extra_fields (list of dotted alert paths), webhook_timeout,
+      max_inject (re-injected events/second guard), dry_run,
+      queue_socket, log_file, webhook_url
+  api_key/hook_url XML fields are passed as argv[2]/argv[3]; the script uses
+  hook_url as the default webhook URL, so leaving <hook_url> empty and setting
+  "webhook_url" in options is also fine.
+-->
+
+<!-- =====================================================================
+     1) Custom integration block - child of <ossec_config>
+     =====================================================================
+     level=3 is the minimum level that is written to alerts (global
+     log_alert_level); keep it broad so every alert can be enriched.  The
+     script's loop guard stops the integration from re-processing its own
+     re-injected match alerts (a <group> filter cannot express "not
+     stix_taxii" and would also drop legitimate enrichment).
+     alert_format=json is REQUIRED: the script reads a JSON object, and the
+     default "plain" format would pass an INI-like file instead.
+-->
+<integration>
+  <name>custom-stix-taxii.py</name>
+  <level>3</level>
+  <alert_format>json</alert_format>
+  <timeout>10</timeout>
+  <retries>3</retries>
+  <options>{"config_path": "/var/ossec/etc/wazuh-stix-taxii/config.json", "mode": "inject", "min_confidence": 0, "max_inject": 50, "webhook_timeout": 10, "dry_run": false}</options>
+</integration>
+
+<!-- =====================================================================
+     2) CDB list registrations - INSIDE the existing <ruleset> section
+     =====================================================================
+     Copy the five <list> lines into the existing <ruleset> block of
+     ossec.conf (do not create a second <ruleset> section).  install.sh does
+     this automatically with managed markers.
+
+     These lists are written by `python3 -m wazuh_stix_taxii.sync`.
+     The .txt files must exist before the manager is (re)started: analysisd
+     aborts with a "list not found" error when a registered list file is
+     missing (src/analysisd/lists_make.c -> Lists_OP_LoadList).  install.sh
+     creates empty placeholder files, so an initial empty list set is safe.
+
+     Example of the resulting section:
+        <ruleset>
+          ... existing decoder_dir / rule_dir / list entries ...
+          <list>etc/lists/stix-ip</list>
+          <list>etc/lists/stix-domain</list>
+          <list>etc/lists/stix-url</list>
+          <list>etc/lists/stix-hash</list>
+          <list>etc/lists/stix-email</list>
+        </ruleset>
+--> 
+<list>etc/lists/stix-ip</list>
+<list>etc/lists/stix-domain</list>
+<list>etc/lists/stix-url</list>
+<list>etc/lists/stix-hash</list>
+<list>etc/lists/stix-email</list>
+
+<!-- =====================================================================
+     3) Sync job reload settings - NOT part of ossec.conf
+     =====================================================================
+     The sync job config (config/config.example.json, installed as
+     /var/ossec/etc/wazuh-stix-taxii/config.json) controls how new CDB lists
+     become visible to wazuh-analysisd:
+
+       "output": {
+         "lists_dir": "/var/ossec/etc/lists",
+         "list_prefix": "stix",
+         "analysisd_socket": "/var/ossec/queue/sockets/analysis",
+         "reload_command": null
+       }
+
+     * analysisd_socket (recommended): send the analysisd "reload-ruleset"
+       control command (4-byte little-endian length prefix + JSON body) after
+       writing the lists. analysisd rebuilds the CDB databases from the .txt
+       files and swaps the ruleset in ~1 s, without restarting the manager
+       (verified: analysisd logs "Ruleset reloaded successfully").
+     * reload_command: fallback used only when the socket is unreachable, e.g.
+       ["/var/ossec/bin/wazuh-control", "restart"]. wazuh-control reload in
+       4.14 is a full restart, so prefer the socket; set null if you restart
+       on your own schedule.
+     The systemd timer runs the sync as the wazuh user (same user as
+     wazuh-integratord), which owns the state directory and can use the
+     analysisd socket without root.
+-->

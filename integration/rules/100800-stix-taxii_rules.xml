@@ -1,0 +1,325 @@
+<!--
+  Wazuh STIX/TAXII threat-intelligence integration - custom rules
+  Target: Wazuh 4.14.x (validated on wazuh/wazuh-manager:4.14.11)
+
+  Rule IDs: 100790 (Mode B re-injected match), 100800-100812 (Mode A native CDB
+  matching).  IDs 100813+ are free.
+
+  Two matching modes (see ../README.md):
+
+  * Mode B (universal): custom-stix-taxii.py looks up encrypted alert
+    observables in the local SQLite store and re-injects an enriched JSON event.
+    The built-in JSON decoder decodes it (no custom decoder needed) and rule
+    100790 turns it into a level-12 "STIX/TAXII IOC match" alert.  This mode
+    works for every alert the integratord filter sends (level >= 3).
+
+  * Mode A (fast path, parent-rule scoped): native CDB list lookups by
+    wazuh-analysisd.  IMPORTANT: a Wazuh rule with only a <list> condition and
+    no parent selector does NOT fire for normal decoded events; every Mode A
+    rule must be attached to the rule tree with <if_sid>, <if_group> or
+    <decoded_as>.  The rules below use parent selectors verified against
+    v4.14.11: <if_group>authentication_failed</if_group> (native SSH/auth
+    alerts), <if_sid>550,554</if_sid> (FIM), <decoded_as>json</decoded_as>
+    (JSON-decoded sources: Suricata/cloud/EDR/etc.) and <if_sid>61650</if_sid>
+    (Windows Sysmon event 22).  Extend with your own parent rules for other
+    sources; Mode B remains the catch-all.
+
+  Field-name conventions verified with wazuh-logtest in v4.14.11:
+  * syslog/decoded native fields: srcip, dstip, url, sha256 (FIM dynamic field
+    is "sha256", NOT syscheck.sha256_after);
+  * JSON-decoded events: rule field paths are the JSON paths themselves
+    (top-level "src_ip" -> field src_ip; nested {"dns":{"question":...}} ->
+    dns.question.name; nested {"data":{...}} -> data.*; Sysmon-style
+    {"win":{"eventdata":...}} -> win.eventdata.*).  Alerts.json always nests
+    dynamic fields under "data", but rules reference the JSON path.
+  * address_match_key understands exact IPv4 and Wazuh dot-prefix keys
+    ("1.2.3.:", "1.2.:", "1.:"); IPv6 keys match only when quoted and exact;
+    match_key is exact and supports quoted keys containing ":" (URLs).
+
+  Deployment: copy to /var/ossec/etc/rules/100800-stix-taxii_rules.xml and
+  reload/restart the analysis engine (see integration/README.md).  Lists are
+  registered in <ruleset> as etc/lists/stix-{ip,domain,url,hash,email}.
+-->
+<group name="stix_taxii,threat_intel,">
+
+  <!-- ===================================================================
+       Mode B - enriched match alert re-injected by custom-stix-taxii.py
+       Payload (see src/wazuh_stix_taxii/integration.py):
+         {"integration":"stix-taxii","threat":"STIX/TAXII IOC match",
+          "stix_taxii":{"match":true,"obs_type":...,"value":...,"feed":...,
+                        "stix_id":...,"confidence":...,"valid_until":...,
+                        "original_rule_id":...,"original_alert_id":...,
+                        "match_count":N,"matches":[...]}}
+       The JSON decoder converts booleans to the strings "true"/"false".
+       Dashboard consumes the dynamic fields under data.stix_taxii.* and the
+       stix_taxii rule group.
+       =================================================================== -->
+  <rule id="100790" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^stix-taxii$</field>
+    <field name="stix_taxii.match">^true$</field>
+    <description>STIX/TAXII IOC match: $(stix_taxii.obs_type) '$(stix_taxii.value)' in threat-intel feed '$(stix_taxii.feed)' (confidence $(stix_taxii.confidence), STIX ID $(stix_taxii.stix_id), original rule $(stix_taxii.original_rule_id))</description>
+    <options>no_full_log</options>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- ===================================================================
+       Mode A - native CDB list matching (one list per rule; multiple <list>
+       tags in a single rule are ANDed, not ORed).
+       =================================================================== -->
+
+  <!-- 100800: source IP, native decoded alerts (e.g. sshd authentication
+       failures).  Parent group authentication_failed is present on 123 rules
+       in the default ruleset; extend with more parents for your sources. -->
+  <rule id="100800" level="10">
+    <if_group>authentication_failed</if_group>
+    <list field="srcip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match: source IP $(srcip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100801: destination IP from JSON network logs (Suricata/Zeek/cloud:
+       the JSON field is "dest_ip", not data.dest_ip). -->
+  <rule id="100801" level="10">
+    <if_group>suricata</if_group>
+    <list field="dest_ip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (Suricata): destination IP $(dest_ip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100832" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="dest_ip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (JSON): destination IP $(dest_ip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100802: FIM file hash.  Wazuh FIM exposes the dynamic field "sha256"
+       (the default malicious-IOC ruleset uses exactly this construct in
+       ruleset/rules/0999-malicious-ioc-rules.xml). -->
+  <rule id="100802" level="12">
+    <if_sid>550,554</if_sid>
+    <list field="sha256" lookup="match_key">etc/lists/stix-hash</list>
+    <description>STIX/TAXII IOC match: file hash $(sha256) is a known malicious file indicator from threat intelligence</description>
+    <mitre>
+      <id>T1204.002</id>
+    </mitre>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100803: URL from JSON-decoded logs (top-level "url" field).  CDB keys
+       containing ":" are written quoted by the sync job. -->
+  <rule id="100803" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="url" lookup="match_key">etc/lists/stix-url</list>
+    <description>STIX/TAXII IOC match: URL $(url) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100804: DNS query from Windows Sysmon event 22 (eventchannel decoder;
+       parent rule 61650 = Sysmon Event 22). -->
+  <rule id="100804" level="11">
+    <if_sid>61650</if_sid>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match: DNS query $(win.eventdata.queryName) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100805: source IP for JSON-decoded logs whose payload is wrapped in a
+       "data" object (e.g. {"data":{"srcip":"..."}}). -->
+  <rule id="100805" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="data.srcip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match: source IP $(data.srcip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100806: source IP from JSON network logs (Suricata/Zeek: "src_ip"). -->
+  <rule id="100806" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="src_ip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match: source IP $(src_ip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100807: destination IP for JSON payloads wrapped in a "data" object. -->
+  <rule id="100807" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="data.dstip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match: destination IP $(data.dstip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100808: URL nested in a JSON "data" object ({"data":{"url":"..."}}). -->
+  <rule id="100808" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="data.url" lookup="match_key">etc/lists/stix-url</list>
+    <description>STIX/TAXII IOC match: URL $(data.url) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100809: DNS question name from JSON logs
+       ({"dns":{"question":{"name":"..."}}}). -->
+  <rule id="100809" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="dns.question.name" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match: DNS question $(dns.question.name) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100810: hostname for JSON payloads wrapped in a "data" object. -->
+  <rule id="100810" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="data.hostname" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match: hostname $(data.hostname) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100811: Sysmon-style JSON payloads ({"win":{"eventdata":{...}}}). -->
+  <rule id="100811" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match: DNS query $(win.eventdata.queryName) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- 100812: FIM hash for JSON-decoded events
+       ({"syscheck":{"sha256_after":"..."}}). -->
+  <rule id="100812" level="12">
+    <decoded_as>json</decoded_as>
+    <list field="syscheck.sha256_after" lookup="match_key">etc/lists/stix-hash</list>
+    <description>STIX/TAXII IOC match: file hash $(syscheck.sha256_after) is a known malicious file indicator from threat intelligence</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- ===================================================================
+       Suricata / Zeek (JSON via Wazuh agent <log_format>json</log_format>)
+       Field names follow the native eve.json / Zeek JSON keys.  Extend the
+       parent selector when your decoder differs; Mode B (integratord) remains
+       the catch-all for exotic formats.
+       =================================================================== -->
+  <rule id="100813" level="11">
+    <if_group>suricata</if_group>
+    <list field="dns.rrname" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Suricata DNS): $(dns.rrname) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100814" level="11">
+    <if_group>suricata</if_group>
+    <list field="http.hostname" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Suricata HTTP): hostname $(http.hostname) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100815" level="11">
+    <if_group>suricata</if_group>
+    <list field="http.url" lookup="match_key">etc/lists/stix-url</list>
+    <description>STIX/TAXII IOC match (Suricata HTTP): URL $(http.url) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100816" level="10">
+    <if_group>suricata</if_group>
+    <list field="tls.sni" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Suricata TLS): SNI $(tls.sni) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100817" level="12">
+    <if_group>suricata</if_group>
+    <list field="fileinfo.sha256" lookup="match_key">etc/lists/stix-hash</list>
+    <description>STIX/TAXII IOC match (Suricata fileinfo): SHA-256 $(fileinfo.sha256) is a known malicious file indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100818" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="id.orig_h" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (Zeek): source IP $(id.orig_h) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100819" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="id.resp_h" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (Zeek): destination IP $(id.resp_h) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100820" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="query" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Zeek DNS): query $(query) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100821" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="host" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Zeek HTTP): host $(host) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100822" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="uri" lookup="match_key">etc/lists/stix-url</list>
+    <description>STIX/TAXII IOC match (Zeek HTTP): URI $(uri) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100823" level="10">
+    <decoded_as>json</decoded_as>
+    <list field="server_name" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Zeek SSL): SNI $(server_name) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100824" level="12">
+    <decoded_as>json</decoded_as>
+    <list field="sha256" lookup="match_key">etc/lists/stix-hash</list>
+    <description>STIX/TAXII IOC match (Zeek files): SHA-256 $(sha256) is a known malicious file indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <rule id="100831" level="11">
+    <decoded_as>json</decoded_as>
+    <list field="dns.question.rrname" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (JSON DNS): $(dns.question.rrname) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- Sysmon network connections (event 3, parent 61603) -->
+  <rule id="100825" level="10">
+    <if_sid>61603</if_sid>
+    <list field="win.eventdata.destinationIp" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (Sysmon event 3): destination IP $(win.eventdata.destinationIp) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100826" level="11">
+    <if_sid>61603</if_sid>
+    <list field="win.eventdata.destinationHostname" lookup="match_key">etc/lists/stix-domain</list>
+    <description>STIX/TAXII IOC match (Sysmon event 3): destination hostname $(win.eventdata.destinationHostname) is a known malicious domain indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- Firewall log sources (Wazuh default firewall decoders: srcip/dstip) -->
+  <rule id="100827" level="10">
+    <if_group>firewall</if_group>
+    <list field="srcip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (firewall): source IP $(srcip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100828" level="10">
+    <if_group>firewall</if_group>
+    <list field="dstip" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (firewall): destination IP $(dstip) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+  <!-- Auditd: the default auditd decoder does not expose saddr/daddr.  Add a
+       small custom decoder (example in docs/IOC-REAL-TIME.md) that maps
+       saddr/daddr to audit.saddr / audit.daddr, then enable these rules. -->
+  <rule id="100829" level="10">
+    <decoded_as>auditd</decoded_as>
+    <list field="audit.saddr" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (auditd): source address $(audit.saddr) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+  <rule id="100830" level="10">
+    <decoded_as>auditd</decoded_as>
+    <list field="audit.daddr" lookup="address_match_key">etc/lists/stix-ip</list>
+    <description>STIX/TAXII IOC match (auditd): destination address $(audit.daddr) is a known threat-intelligence indicator</description>
+    <group>stix_taxii,threat_intel,</group>
+  </rule>
+
+
+</group>

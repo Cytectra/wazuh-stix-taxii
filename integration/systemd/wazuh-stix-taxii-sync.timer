@@ -1,0 +1,16 @@
+[Unit]
+Description=Run Wazuh STIX/TAXII indicator sync every 15 minutes
+Documentation=file:/var/ossec/wazuh-stix-taxii/README.md
+
+[Timer]
+# First run 2 minutes after boot, then every SYNC_INTERVAL (15 min default).
+# install.sh rewrites OnUnitActiveSec when --interval is given.
+OnBootSec=2min
+OnUnitActiveSec=15min
+RandomizedDelaySec=30
+# Keep the schedule across reboots/downtime.
+Persistent=true
+Unit=wazuh-stix-taxii-sync.service
+
+[Install]
+WantedBy=timers.target

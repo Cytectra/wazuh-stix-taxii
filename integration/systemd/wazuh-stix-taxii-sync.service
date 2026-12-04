@@ -1,0 +1,28 @@
+[Unit]
+Description=Wazuh STIX/TAXII indicator sync (TAXII 2.1 -> SQLite -> CDB lists)
+Documentation=file:/var/ossec/wazuh-stix-taxii/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Run as the same user as wazuh-integratord (the "wazuh" user): the SQLite
+# store is WAL-mode, so the read-only enrichment path needs the -shm file to be
+# creatable by that user.  The wazuh user owns /var/ossec/etc/lists (0770) and
+# the analysisd control socket (0660), so both the CDB write and the hot reload
+# work without root.  If you prefer root, chown the state directory to wazuh
+# afterwards or accept the immutable=1 fallback (see verification/README.md).
+User=wazuh
+Group=wazuh
+Environment=PYTHONPATH=/var/ossec/wazuh-stix-taxii
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/var/ossec/framework/python/bin/python3 -m wazuh_stix_taxii.sync --config /var/ossec/etc/wazuh-stix-taxii/config.json
+# A TAXII outage must not mark the unit failed forever; the timer retries.
+SuccessExitStatus=0
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target
