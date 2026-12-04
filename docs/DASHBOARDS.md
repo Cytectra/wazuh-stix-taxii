@@ -40,6 +40,16 @@ Use this dashboard for detection operations:
 
 Data source: `wazuh-alerts-*`.
 
+## Preview
+
+### Threat Intelligence (STIX/TAXII)
+
+![Threat Intelligence dashboard](images/threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh alerts (STIX/TAXII)
+
+![IOC Matches dashboard](images/ioc-matches-dashboard.png)
+
 ## Import
 
 ```bash

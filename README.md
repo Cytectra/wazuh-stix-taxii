@@ -59,6 +59,16 @@ Open Wazuh Dashboard:
 - **Threat Intelligence (STIX/TAXII)**
 - **IOC Matches — Wazuh alerts (STIX/TAXII)**
 
+## Dashboard previews
+
+### Threat Intelligence (STIX/TAXII)
+
+![Threat Intelligence (STIX/TAXII) dashboard](docs/images/threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh alerts (STIX/TAXII)
+
+![IOC Matches — Wazuh alerts (STIX/TAXII) dashboard](docs/images/ioc-matches-dashboard.png)
+
 ## Repository layout
 
 ```text
