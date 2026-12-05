@@ -18,6 +18,21 @@ coverage and IOC matches.
 TAXII 2.1 feed  →  SQLite + indexer  →  Wazuh detection  →  findings + dashboards
 ```
 
+## Project status
+
+**Production target: Wazuh 4.14.x.** The CDB, analysisd rules, integratord
+enrichment, installer, and dashboards are the supported production path.
+
+**Wazuh 5.x is a compatibility preview.** It has been tested with
+`5.0.0-rc2`, not a stable Wazuh 5 release. Wazuh 5 removed `<integration>` and
+CDB lists, so this mode uses scheduled retro-hunt findings instead of native
+integratord enrichment; the dashboard settings plugin also requires a running
+`wazuh_soc` backend. Do not treat the Wazuh 5 path as production-certified
+until Wazuh 5 is GA and the Wazuh 5 native content-management adapter is
+implemented and tested.
+
+See [SECURITY.md](SECURITY.md) for the security model and reporting process.
+
 ## Why this exists
 
 Wazuh is excellent at collecting and correlating telemetry. Threat intelligence

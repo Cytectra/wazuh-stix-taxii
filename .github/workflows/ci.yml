@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pytest
+      - name: Python compile
+        run: python -m compileall -q src
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: Shell syntax
+        run: |
+          for f in install.sh uninstall.sh verify.sh integration/*.sh dashboard/*.sh wazuh5-plugin/*.sh; do
+            bash -n "$f"
+          done
+      - name: Node syntax
+        run: |
+          node --check wazuh5-plugin/server/index.js
+          node --check wazuh5-plugin/target/public/wazuhStixTaxii.plugin.js
