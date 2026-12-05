@@ -42,7 +42,6 @@ The dashboard showed:
 - 3 distinct matched indicators
 - indicator type and feed breakdown
 
-![Azure Wazuh 5 IOC findings](images/azure-wazuh5-ioc-findings.png)
 
 ## Cleanup
 
