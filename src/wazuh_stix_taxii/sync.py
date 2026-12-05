@@ -376,17 +376,24 @@ def _run_sync(config: Dict[str, Any], args: argparse.Namespace) -> int:
 
         if not dry_run and store is not None:
             pruned = store.prune_expired(indicator_config["ioc_expiration_days"])
-            observables = store.iter_active_observables(
-                min_confidence=indicator_config["min_confidence"],
-                types=indicator_config.get("types") or None,
-                ioc_expiration_days=indicator_config["ioc_expiration_days"],
-            )
-            cdb_stats = cdb.write_lists_streaming(
-                output_config["lists_dir"],
-                observables,
-                prefix=output_config["list_prefix"],
-                cidr_expand_max=int(indicator_config.get("cidr_expand_max", 1024)),
-            )
+            cdb_enabled = bool((output_config.get("cdb") or {}).get("enabled", True))
+            if cdb_enabled:
+                observables = store.iter_active_observables(
+                    min_confidence=indicator_config["min_confidence"],
+                    types=indicator_config.get("types") or None,
+                    ioc_expiration_days=indicator_config["ioc_expiration_days"],
+                )
+                cdb_stats = cdb.write_lists_streaming(
+                    output_config["lists_dir"],
+                    observables,
+                    prefix=output_config["list_prefix"],
+                    cidr_expand_max=int(indicator_config.get("cidr_expand_max", 1024)),
+                )
+            else:
+                # Scale mode for >1M indicators: skip the full CDB rewrite and
+                # use the event-driven integratord SQLite lookup only.
+                cdb_stats = {}
+                LOGGER.info("CDB output disabled; using event-driven SQLite lookup only")
             lists = {name: details["path"] for name, details in cdb_stats.items()}
             list_sizes = {name: details["bytes"] for name, details in cdb_stats.items()}
             list_details = {
@@ -399,12 +406,13 @@ def _run_sync(config: Dict[str, Any], args: argparse.Namespace) -> int:
                 }
                 for name, details in cdb_stats.items()
             }
-            LOGGER.info(
-                "Wrote %d CDB list(s) (%d keys total); %d indicators pruned",
-                len(cdb_stats),
-                sum(details["keys"] for details in cdb_stats.values()),
-                pruned,
-            )
+            if cdb_enabled:
+                LOGGER.info(
+                    "Wrote %d CDB list(s) (%d keys total); %d indicators pruned",
+                    len(cdb_stats),
+                    sum(details["keys"] for details in cdb_stats.values()),
+                    pruned,
+                )
 
             indexer_config = (output_config.get("indexer") or {})
             if indexer_config.get("enabled"):
@@ -422,12 +430,14 @@ def _run_sync(config: Dict[str, Any], args: argparse.Namespace) -> int:
                         f"{indexer_result['docs_failed']} document(s) rejected"
                     )
 
-            reload_result = cdb.reload_manager(
-                output_config.get("reload_command"),
-                analysisd_socket=output_config.get("analysisd_socket"),
-            )
-            if reload_result["status"] == "error":
-                errors.append(f"manager reload failed: {reload_result['output']}")
+            reload_result = None
+            if cdb_enabled:
+                reload_result = cdb.reload_manager(
+                    output_config.get("reload_command"),
+                    analysisd_socket=output_config.get("analysisd_socket"),
+                )
+                if reload_result["status"] == "error":
+                    errors.append(f"manager reload failed: {reload_result['output']}")
 
             store.set_state("last_success", utcnow())
             store.set_state("last_observables", str(sum(d["keys"] for d in cdb_stats.values())))

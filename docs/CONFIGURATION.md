@@ -37,6 +37,7 @@ Keep the file `640 root:wazuh` because it contains TAXII and indexer secrets.
 | Key | Description |
 |---|---|
 | `output.lists_dir` | CDB list directory, normally `/var/ossec/etc/lists` |
+| `output.cdb.enabled` | Write and reload CDB lists; set `false` for >1M indicators to use event-driven SQLite matching only |
 | `output.list_prefix` | Prefix for `stix-ip`, `stix-domain`, etc. |
 | `output.analysisd_socket` | Analysisd control socket for hot ruleset reload |
 | `output.reload_command` | Fallback reload command, or `null` |
@@ -70,6 +71,7 @@ Keep the file `640 root:wazuh` because it contains TAXII and indexer secrets.
     "ioc_expiration_days": 90
   },
   "output": {
+    "cdb": {"enabled": true},
     "indexer": {
       "enabled": true,
       "verify_ssl": true
@@ -93,6 +95,8 @@ The `wazuh5` block activates the Wazuh 5 adapter:
 | `wazuh5.lookback_hours` | How far back each run searches events |
 | `wazuh5.batch_size` | Events requested per query |
 | `wazuh5.max_events` | Maximum findings written per run |
+| `wazuh5.scan_page_size` | Events fetched per search page (default 500) |
+| `wazuh5.scan_max_events` | Hard cap on events scanned per index per run (default 5000) |
 | `wazuh5.rule_id`, `rule_name`, `rule_level` | Metadata used on generated findings |
 
 The sync still writes CDB source files in Wazuh 5 mode for compatibility and

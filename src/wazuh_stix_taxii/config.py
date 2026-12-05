@@ -54,6 +54,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "output": {
         "lists_dir": "lists",
         "list_prefix": "stix",
+        "cdb": {"enabled": True},
         "reload_command": None,
         "analysisd_socket": None,
         "indexer": {
@@ -270,6 +271,10 @@ def validate_config(config: Dict[str, Any]) -> Dict[str, Any]:
     _require_type(output.get("lists_dir"), str, "output.lists_dir")
     if not output["lists_dir"].strip():
         raise ConfigError("output.lists_dir is required")
+    cdb_config = output.get("cdb") or {}
+    if not isinstance(cdb_config, dict):
+        raise ConfigError("output.cdb must be an object")
+    _require_type(cdb_config.get("enabled", True), bool, "output.cdb.enabled")
     _require_type(output.get("list_prefix"), str, "output.list_prefix")
     if not output["list_prefix"] or not output["list_prefix"].replace("-", "").isalnum():
         raise ConfigError(

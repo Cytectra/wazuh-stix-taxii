@@ -56,6 +56,54 @@ reserve at least **10–15 GB free disk** for the database, WAL, and maintenance
 headroom. Database build/import time is a one-time ingestion cost; runtime
 lookups remain indexed.
 
+
+## Wazuh 4.14.x
+
+Wazuh 4 has two matching layers:
+
+1. **Native CDB rules** — analysisd matches alert fields against five CDB lists.
+2. **Integratord enrichment** — `custom-stix-taxii.py` extracts observables from
+   the alert and performs one indexed SQLite lookup through
+   `store.lookup_observables()`.
+
+The enrichment path is event-driven and uses the same indexed lookup measured
+above. With a 10M-row store, the lookup itself is sub-millisecond to
+low-millisecond; process startup and integratord scheduling are additional
+per-alert costs independent of IOC count.
+
+### Recommended scale mode above ~1M indicators
+
+CDB is a full-list format: every sync rewrites the lists and analysisd reloads
+them. At 10M entries that is a large write/reload cycle. For large stores, use
+the event-driven SQLite path as the matching layer:
+
+```json
+{
+  "output": {
+    "cdb": { "enabled": false }
+  }
+}
+```
+
+Then:
+
+- sync still updates SQLite and the indexer;
+- no full CDB rewrite/reload occurs;
+- the Wazuh 4 `custom-stix-taxii.py` integration performs the indexed lookup
+  for every alert and re-injects enriched matches.
+
+Because the native CDB rules will no longer receive fresh list data, disable or
+remove their list registrations if you use this mode, or keep a small curated
+CDB for high-value indicators. Do not run CDB at 10M unless you have measured
+the manager's memory and reload time.
+
+### Wazuh 4 scale benchmark scope
+
+The 10M lookup result above exercises the same `store.lookup()` implementation
+used by `lookup_observables()`. It does not include the integratord process
+startup or Wazuh's alert dispatch overhead. Measure those on your manager with
+a representative alert rate before adopting the event-driven-only mode.
+
 ## Wazuh 5 event scan bound
 
 `wazuh5.scan_max_events` bounds how many events one retro-hunt scans (default:

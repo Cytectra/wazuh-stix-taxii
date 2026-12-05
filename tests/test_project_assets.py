@@ -64,3 +64,8 @@ def test_wazuh4_installer_dry_run(tmp_path):
         cwd=ROOT, env=env, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_wazuh4_cdb_scale_switch_is_valid():
+    config = load_config(os.path.join(ROOT, "config", "config.example.json"))
+    assert config["output"]["cdb"]["enabled"] is True

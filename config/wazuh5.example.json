@@ -51,6 +51,9 @@
       "index_prefix": "wazuh-stix-taxii-indicators",
       "batch_size": 2000,
       "retention_days": 30
+    },
+    "cdb": {
+      "enabled": true
     }
   },
   "store": {
