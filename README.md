@@ -93,8 +93,8 @@ Pick one source of truth per feed.
 | Source | Where feed settings live | Who schedules sync |
 |---|---|---|
 | **Installer / CLI mode** | `config.json` (Wazuh 4: `/var/ossec/etc/wazuh-stix-taxii/config.json`; Wazuh 5: `/etc/wazuh-stix-taxii/config.json`) | Installed systemd timer |
-| **Wazuh 4 custom SOC console** | `wazuh_soc` backend state database | `wazuh_soc` scheduler |
-| **Wazuh 5 dashboard plugin** | The same `wazuh_soc` backend state database, via the dashboard proxy | `wazuh_soc` scheduler |
+| **Wazuh 4 custom SOC console** | `wazuh_cti` backend state database | `wazuh_cti` scheduler |
+| **Wazuh 5 dashboard plugin** | The same `wazuh_cti` backend state database, via the dashboard proxy | `wazuh_cti` scheduler |
 
 If you configure feeds in the UI, you do **not** need to edit the feed section of
 `config.json`; the backend stores credentials, interval, and last-sync state and
@@ -196,7 +196,7 @@ sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
 sudo systemctl restart wazuh-dashboard
 ```
 
-The plugin proxies to the `wazuh_soc` backend (default
+The plugin proxies to the `wazuh_cti` backend (default
 `http://host.docker.internal:8787`). Override it with
 `WAZUH_STIX_TAXII_BACKEND` on the dashboard service. The backend must expose
 `/api/integrations/stix-taxii/feeds`.
@@ -254,7 +254,7 @@ Cloud test evidence: [Azure Wazuh 5 test](docs/AZURE-TEST.md).
 - Network access to a **TAXII 2.1** server.
 - Python **3.8+**; both installers use the Wazuh-bundled Python.
 - Root access for installation (and one initial ruleset restart on Wazuh 4.x).
-- Wazuh 5 UI plugin only: the `wazuh_soc` backend must be reachable from the
+- Wazuh 5 UI plugin only: the `wazuh_cti` backend must be reachable from the
   dashboard (default `http://host.docker.internal:8787`).
 
 ## Testing and evidence

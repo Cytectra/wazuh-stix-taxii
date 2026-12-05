@@ -374,7 +374,7 @@ html[data-theme="light"] input,html[data-theme="light"] select{background:#fff}
       render(data.feeds||[]);
       banner('Loaded '+fmtCount(data.count||(data.feeds||[]).length)+' feed(s). Scheduler '+(state.scheduler?'running':'stopped')+'.','ok');
     }).catch(function(err){
-      banner('Could not load feeds: '+err.message+'\nEnsure the wazuh_soc backend is running and reachable from the dashboard.','bad');
+      banner('Could not load feeds: '+err.message+'\nEnsure the wazuh_cti backend is running and reachable from the dashboard.','bad');
     });
   }
   function busyButton(btn,text){if(!btn)return;btn.dataset.label=btn.textContent;btn.textContent='';btn.appendChild(document.createElement('span'));btn.firstChild.className='inline-spin';btn.appendChild(document.createTextNode(' '+text));btn.disabled=true;btn.classList.add('loading');}

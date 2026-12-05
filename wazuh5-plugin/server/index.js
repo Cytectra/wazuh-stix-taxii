@@ -146,7 +146,7 @@ class StixTaxiiSettingsPlugin {
           } catch (err) {
             return response.custom({
               statusCode: 502,
-              body: JSON.stringify({ error: 'wazuh_soc backend unavailable: ' + err.message, backend: backendBase() }),
+              body: JSON.stringify({ error: 'wazuh_cti backend unavailable: ' + err.message, backend: backendBase() }),
               headers: { 'content-type': 'application/json' },
             });
           }

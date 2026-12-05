@@ -20,7 +20,7 @@ the following are true:
 - [ ] A native Wazuh 5 content-management adapter exists (KVDB, root decoder,
       child decoders, rules, promotion, and detector creation).
 - [ ] The Wazuh 5 settings UI backend is packaged and self-contained, or the
-      external `wazuh_soc` backend is versioned and tested as a dependency.
+      external `wazuh_cti` backend is versioned and tested as a dependency.
 - [ ] The Wazuh 5 dashboard plugin is built with the official OSD plugin
       pipeline and validated against the supported Wazuh 5 dashboard version.
 - [ ] The sync timer runs as a non-root dedicated user with sandboxing.

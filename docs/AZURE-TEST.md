@@ -65,5 +65,5 @@ The dashboard endpoint returned `000` after deletion.
 
 This validates the Wazuh 5 stack, TAXII sync, retro-hunt findings, and dashboard
 on Azure. The Wazuh 5 custom settings UI plugin was not part of the Azure test
-because it requires the external `wazuh_soc` backend. Wazuh 5 remains a
+because it requires the external `wazuh_cti` backend. Wazuh 5 remains a
 compatibility preview; see [PRODUCTION.md](../PRODUCTION.md).

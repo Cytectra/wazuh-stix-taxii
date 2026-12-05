@@ -130,7 +130,7 @@ sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
 sudo systemctl restart wazuh-dashboard
 ```
 
-The plugin proxies to the `wazuh_soc` backend:
+The plugin proxies to the `wazuh_cti` backend:
 
 ```text
 http://host.docker.internal:8787

@@ -2,7 +2,7 @@
 
 Adds **STIX/TAXII Settings** under **Server management** in the Wazuh 5
 dashboard. The page is a same-origin wrapper around the feed API exposed by the
-`wazuh_soc` backend used by the Wazuh 4 custom console.
+`wazuh_cti` backend used by the Wazuh 4 custom console.
 
 ## Install (container lab)
 
