@@ -78,8 +78,10 @@ See [docs/WAZUH5.md](docs/WAZUH5.md) for architecture and limitations, and
   `stix-hash`, and `stix-email`; analysisd hot-reloads them after each sync.
 - **Native IOC rules** on Wazuh 4.14.x — matches happen during event processing,
   not through an external API call.
-- **Wazuh 5 findings adapter** — scheduled retro-hunt writes WCS findings with
-  feed, indicator, match field, and original event context.
+- **Wazuh 5 findings adapter** — event-driven scheduled retro-hunt writes WCS
+  findings with feed, indicator, match field, and original event context.
+- **Designed for large stores** — indexed SQLite lookups measured at **0.46 ms
+  p50 on 10 million indicators**; no full IOC scan into memory.
 - **Two analyst dashboards** — one for intelligence health, one for IOC matches.
 - **UI on both generations** — multi-feed CRUD, tests, manual sync, per-feed
   intervals, theme-aware modals.
@@ -276,6 +278,8 @@ Validated in the lab:
 - Wazuh 5 settings UI: add/edit/delete modal CRUD, light/dark theme
 - **Azure**: Wazuh 5 single-node VM, 17 indicators indexed, 3 findings,
   dashboards imported with 27 saved objects; resource group deleted after test
+- **Scale**: 10M indicators, 0.455 ms p50 / 0.848 ms p95 SQLite lookup
+  (see [docs/SCALE.md](docs/SCALE.md))
 
 See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 
@@ -304,6 +308,7 @@ See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 │   └── import_dashboards.sh
 ├── wazuh5-plugin/                 # Wazuh 5 settings UI plugin
 ├── tests/                         # offline unit and asset checks
+├── tools/benchmark_store.py       # 10M-row SQLite scale benchmark
 ├── .github/workflows/ci.yml       # CI
 └── docs/
     ├── INSTALL.md
@@ -324,6 +329,7 @@ See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Auth/TLS, empty data, timer failures, Wazuh 5 findings |
 | [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, settings UI, limitations, evidence |
 | [Azure test](docs/AZURE-TEST.md) | Cloud deployment, findings, dashboards, cleanup |
+| [Scale](docs/SCALE.md) | 10M-row benchmark, capacity planning, event scan bounds |
 | [Production checklist](PRODUCTION.md) | Readiness gaps and hardening status |
 | [Security policy](SECURITY.md) | Security model, supported versions, reporting |
 

@@ -58,3 +58,71 @@ def test_finding_document_is_wcs_shaped():
 def test_run_rejects_disabled_wazuh5_mode():
     with pytest.raises(ValueError, match="wazuh5.enabled"):
         retrohunt.run({"wazuh5": {"enabled": False}})
+
+
+class _FakeStore:
+    def __init__(self, *args, **kwargs):
+        self.lookups = []
+
+    def lookup(self, values, min_confidence=0, ioc_expiration_days=0):
+        self.lookups.append(list(values))
+        return [{
+            "obs_type": "ipv4-addr",
+            "value": "198.51.100.23",
+            "stix_id": "indicator--1",
+            "feed": "Mock TAXII",
+            "confidence": 95,
+            "valid_until": None,
+            "name": "mock",
+        }]
+
+    def close(self):
+        pass
+
+
+class _FakeClient:
+    def __init__(self, *args, **kwargs):
+        self.queries = []
+
+    def search_index(self, index, body):
+        self.queries.append((index, body))
+        return {"hits": {"hits": [{
+            "_id": "evt-1",
+            "_source": {
+                "@timestamp": "2026-12-05T01:00:00Z",
+                "source": {"ip": "198.51.100.23"},
+                "agent": {"name": "demo"},
+            },
+        }]}}
+
+    def bulk_index_documents(self, index, documents, op_type="index"):
+        assert index == "findings"
+        assert op_type == "create"
+        assert len(documents) == 1
+        return {"indexed": 1, "failed": 0, "errors": []}
+
+
+def test_run_uses_event_driven_lookup(monkeypatch):
+    fake_store = _FakeStore()
+    fake_client = _FakeClient()
+    monkeypatch.setattr(retrohunt, "TIStore", lambda *a, **kw: fake_store)
+    monkeypatch.setattr(retrohunt, "IndexerClient", lambda *a, **kw: fake_client)
+    config = {
+        "wazuh5": {
+            "enabled": True,
+            "events_indices": ["events"],
+            "findings_index": "findings",
+            "max_events": 10,
+            "scan_max_events": 10,
+        },
+        "output": {"indexer": {"enabled": True}},
+        "store": {},
+        "indicator": {},
+    }
+    summary = retrohunt.run(config)
+    assert summary["ok"] is True
+    assert summary["findings"] == 1
+    assert summary["indexed"] == 1
+    assert fake_store.lookups == [[("ipv4-addr", "198.51.100.23")]]
+    # No per-type IOC term query and no full-store iteration.
+    assert fake_client.queries and "terms" not in str(fake_client.queries[0][1])

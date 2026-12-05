@@ -84,6 +84,9 @@ CREATE TABLE IF NOT EXISTS ip_ranges (
 CREATE INDEX IF NOT EXISTS idx_ip_ranges_type_start
     ON ip_ranges (obs_type, start_addr);
 
+CREATE INDEX IF NOT EXISTS idx_indicators_active
+    ON indicators (revoked, valid_until, confidence);
+
 CREATE TABLE IF NOT EXISTS collections_meta (
     collection_id   TEXT PRIMARY KEY,
     feed            TEXT NOT NULL DEFAULT '',
@@ -651,7 +654,8 @@ class TIStore:
         )
 
     def lookup(
-        self, observables: Iterable[Tuple[str, str]], min_confidence: int = 0
+        self, observables: Iterable[Tuple[str, str]], min_confidence: int = 0,
+        ioc_expiration_days: int = 0,
     ) -> List[Dict[str, Any]]:
         """Look up alert observables against active indicators (index-backed).
 
@@ -667,7 +671,7 @@ class TIStore:
                 continue
         if not normalized:
             return []
-        condition, parameters = self._active_condition(min_confidence)
+        condition, parameters = self._active_condition(min_confidence, ioc_expiration_days)
         matches: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
         by_type: Dict[str, List[str]] = {}
         for obs_type, value in normalized:

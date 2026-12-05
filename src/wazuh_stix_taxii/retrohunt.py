@@ -28,6 +28,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from .config import load_config
 from .indexer import IndexerClient, IndexerError
 from .store import TIStore, StoreError
+from . import stix as stix_module
 
 LOGGER = logging.getLogger("wazuh_stix_taxii.retrohunt")
 
@@ -178,14 +179,64 @@ def _event_key(event: Dict[str, Any], index: str) -> str:
     return "%s:%s" % (index, event.get("_id") or event.get("@timestamp") or "unknown")
 
 
-def _iter_observables(store: TIStore, wazuh5: Dict[str, Any], min_confidence: int,
-                      expiration_days: int) -> Iterable[Tuple[str, str, str]]:
-    return store.iter_active_observables(
-        min_confidence=min_confidence,
-        types=list(FIELD_PATHS),
-        ioc_expiration_days=expiration_days,
-        batch_size=5000,
-    )
+def _event_observables(event: Dict[str, Any]) -> List[Tuple[str, str, str]]:
+    """Return ``(observable_type, field, normalized_value)`` for one event.
+
+    The event is the driver.  We never enumerate the full indicator store in
+    Python or send every IOC value to the indexer, which is what makes this
+    path usable with millions of indicators.
+    """
+    found: List[Tuple[str, str, str]] = []
+    seen = set()
+    for obs_type, fields in FIELD_PATHS.items():
+        for field in fields:
+            for raw in _get_path(event, field):
+                text = _as_text(raw)
+                if not text:
+                    continue
+                try:
+                    normalized = stix_module.normalize_value(obs_type, text)
+                except (ValueError, stix_module.PatternError):
+                    continue
+                key = (obs_type, normalized)
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append((obs_type, field, normalized))
+    return found
+
+
+def _iter_event_pages(client: IndexerClient, indices: Sequence[str], lookback_hours: int,
+                      page_size: int, scan_limit: int) -> Iterable[Tuple[str, Dict[str, Any]]]:
+    """Yield raw Wazuh 5 events, bounded by ``scan_limit``.
+
+    Uses bounded ``from``/``size`` paging so the retro-hunt never pulls an
+    unbounded 24-hour event window into one request.  Raise
+    ``wazuh5.scan_max_events`` for a wider scan.
+    """
+    for index in indices:
+        offset = 0
+        while offset < scan_limit:
+            size = min(page_size, scan_limit - offset)
+            query = {
+                "size": size,
+                "_source": True,
+                "query": {
+                    "bool": {
+                        "filter": [{"range": {"@timestamp": {"gte": "now-%dh" % lookback_hours}}}]
+                    }
+                },
+                "sort": [{"@timestamp": {"order": "desc"}}],
+            }
+            response = client.search_index(index, query)
+            hits = (((response.get("hits") or {}).get("hits")) or [])
+            if not hits:
+                break
+            for hit in hits:
+                yield index, hit
+            offset += len(hits)
+            if len(hits) < size:
+                break
 
 
 def run(config: Dict[str, Any], *, dry_run: bool = False,
@@ -209,94 +260,60 @@ def run(config: Dict[str, Any], *, dry_run: bool = False,
     expiration_days = int(indicator_config.get("ioc_expiration_days") or 0)
     lookback = int(lookback_hours or section.get("lookback_hours") or 24)
     limit = int(max_events or section.get("max_events") or 5000)
+    page_size = max(100, int(section.get("scan_page_size") or 500))
+    scan_limit = max(limit, int(section.get("scan_max_events") or limit))
     findings_index = str(section.get("findings_index") or "wazuh-findings-v5-system-activity")
     rule = {"id": section.get("rule_id"), "name": section.get("rule_name"), "level": section.get("rule_level")}
     summary: Dict[str, Any] = {
         "ok": True, "dry_run": dry_run, "findings_index": findings_index,
         "events_indices": list(section.get("events_indices") or []),
         "lookback_hours": lookback, "indicator_batches": 0,
-        "events_seen": 0, "findings": 0, "indexed": 0, "failed": 0,
+        "events_seen": 0, "events_scanned_limit": scan_limit,
+        "findings": 0, "indexed": 0, "failed": 0,
         "errors": [], "per_type": {},
     }
+    findings: List[Dict[str, Any]] = []
+    seen_findings = set()
     try:
-        by_type: Dict[str, Dict[str, Dict[str, Any]]] = {}
-        for obs_type, value, feed in _iter_observables(store, section, min_confidence, expiration_days):
-            if not value:
+        for index, hit in _iter_event_pages(
+            client, summary["events_indices"], lookback, page_size, scan_limit
+        ):
+            summary["events_seen"] += 1
+            source = hit.get("_source") or {}
+            observables = _event_observables(source)
+            if not observables:
                 continue
-            entry = by_type.setdefault(obs_type, {})
-            # first entry wins: active_observables is ordered by descending confidence
-            entry.setdefault(value.lower(), {"value": value, "feed": feed})
-            summary["per_type"][obs_type] = summary["per_type"].get(obs_type, 0) + 1
-        if not by_type:
-            summary["ok"] = False
-            summary["errors"].append("no active indicators in the local store; run the sync first")
-            return summary
-
-        # Query each observable type separately to keep request bodies bounded.
-        findings: List[Dict[str, Any]] = []
-        seen_findings = set()
-        for obs_type, values in by_type.items():
-            fields = FIELD_PATHS.get(obs_type, ())
-            if not fields:
+            summary["indicator_batches"] += 1
+            values = [(obs_type, value) for obs_type, _field, value in observables]
+            matches = store.lookup(
+                values,
+                min_confidence=min_confidence,
+                ioc_expiration_days=expiration_days,
+            )
+            if not matches:
                 continue
-            all_values = list(values.keys())
-            for offset in range(0, len(all_values), 200):
-                batch = all_values[offset:offset + 200]
-                summary["indicator_batches"] += 1
-                should = [{"terms": {field: batch}} for field in fields]
-                query = {
-                    "size": min(limit, max(1, int(section.get("batch_size") or 500))),
-                    "_source": True,
-                    "query": {
-                        "bool": {
-                            "filter": [{"range": {"@timestamp": {"gte": "now-%dh" % lookback}}}],
-                            "should": should,
-                            "minimum_should_match": 1,
-                        }
-                    },
-                    "sort": [{"@timestamp": {"order": "desc"}}],
-                }
-                for index in summary["events_indices"]:
-                    try:
-                        response = client.search_index(index, query)
-                    except IndexerError as exc:
-                        summary["errors"].append("%s: %s" % (index, exc))
-                        continue
-                    hits = (((response.get("hits") or {}).get("hits")) or [])
-                    summary["events_seen"] += len(hits)
-                    for hit in hits:
-                        source = hit.get("_source") or {}
-                        matched = []
-                        for field in fields:
-                            for raw in _get_path(source, field):
-                                text = _as_text(raw)
-                                if not text:
-                                    continue
-                                entry = values.get(text.lower())
-                                if not entry:
-                                    continue
-                                matched.append((field, entry))
-                                break
-                        for field, entry in matched:
-                            value = entry["value"]
-                            feed = entry.get("feed") or ""
-                            key = (hit.get("_id"), field, value)
-                            if key in seen_findings:
-                                continue
-                            seen_findings.add(key)
-                            indicator = _indicator_fields(obs_type, value, {"field": field,
-                                                                           "confidence": None})
-                            document = _finding_document(source, indicator, {"field": field},
-                                                         feed, None, rule)
-                            seed = "%s|%s|%s" % (_event_key(hit, index), field, value)
-                            document["_id"] = "stix5-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
-                            findings.append(document)
-                            if len(findings) >= limit:
-                                break
-                        if len(findings) >= limit:
-                            break
-                    if len(findings) >= limit:
-                        break
+            by_key = {(m["obs_type"], m["value"].lower()): m for m in matches}
+            for obs_type, field, normalized in observables:
+                match = by_key.get((obs_type, normalized))
+                if not match:
+                    continue
+                value = match["value"]
+                feed = match.get("feed") or ""
+                stix_id = match.get("stix_id")
+                key = (hit.get("_id"), field, stix_id, value)
+                if key in seen_findings:
+                    continue
+                seen_findings.add(key)
+                indicator = _indicator_fields(
+                    obs_type, value, {"field": field, "confidence": match.get("confidence")}
+                )
+                document = _finding_document(
+                    source, indicator, {"field": field}, feed, stix_id, rule
+                )
+                seed = "%s|%s|%s|%s" % (_event_key(hit, index), field, stix_id or "", value)
+                document["_id"] = "stix5-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
+                findings.append(document)
+                summary["per_type"][obs_type] = summary["per_type"].get(obs_type, 0) + 1
                 if len(findings) >= limit:
                     break
             if len(findings) >= limit:
