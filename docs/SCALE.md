@@ -17,12 +17,6 @@ through the same SQLite store, so it shares the same bounded lookup model.
 
 Environment: macOS, local SSD, Python 3.9, SQLite 3.
 
-Command:
-
-```bash
-python tools/benchmark_store.py --rows 10000000 --lookups 20000
-```
-
 Results:
 
 ```text
@@ -120,4 +114,3 @@ so a busy data stream cannot pull an unbounded 24-hour window into one run.
 - Wazuh 4 CDB files are still written for compatibility with the native rules;
   the integration lookup itself is SQLite-backed and indexed.
 
-Benchmark script: [`tools/benchmark_store.py`](../tools/benchmark_store.py).

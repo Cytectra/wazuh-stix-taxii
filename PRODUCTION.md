@@ -35,7 +35,7 @@ the following are true:
   `ProtectHome`, `CapabilityBoundingSet=`, address-family restriction.
 - Wazuh 5 state and lists moved to `/var/lib/wazuh-stix-taxii`; config remains
   `640 root:wazuh-manager`.
-- CI runs Python unit tests, shell syntax checks, and Node syntax checks.
+- CI runs Python compile, shell syntax checks, and Node syntax checks.
 - `SECURITY.md`, `CONTRIBUTING.md`, and `CHANGELOG.md` are included.
 - No credentials or private keys are present in the repository.
 

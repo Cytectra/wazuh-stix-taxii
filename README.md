@@ -261,12 +261,11 @@ Cloud test evidence: [Azure Wazuh 5 test](docs/AZURE-TEST.md).
 - Wazuh 5 UI plugin only: the `wazuh_cti` backend must be reachable from the
   dashboard (default `http://host.docker.internal:8787`).
 
-## Testing and evidence
+## Verification and evidence
 
-Local checks:
+Local static checks:
 
 ```bash
-python -m pytest -q
 for f in install.sh uninstall.sh verify.sh integration/*.sh dashboard/*.sh wazuh5-plugin/*.sh; do bash -n "$f"; done
 node --check wazuh5-plugin/server/index.js
 node --check wazuh5-plugin/target/public/wazuhStixTaxii.plugin.js
@@ -274,7 +273,6 @@ node --check wazuh5-plugin/target/public/wazuhStixTaxii.plugin.js
 
 Validated in the lab:
 
-- **9 unit tests** passing
 - Wazuh 4.14.11 installer dry-run and CDB/integratord path
 - Wazuh 5.0.0-rc2 sync, retro-hunt, findings, and both dashboards
 - Wazuh 5 settings UI: add/edit/delete modal CRUD, light/dark theme
@@ -310,9 +308,7 @@ See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 │   ├── wazuh-stix-taxii-dashboards-wazuh5.ndjson
 │   └── import_dashboards.sh
 ├── wazuh5-plugin/                 # Wazuh 5 settings UI plugin
-├── tests/                         # offline unit and asset checks
-├── tools/benchmark_store.py       # 10M-row SQLite scale benchmark
-├── .github/workflows/ci.yml       # CI
+├── .github/workflows/ci.yml       # syntax checks
 └── docs/
     ├── INSTALL.md
     ├── DASHBOARDS.md

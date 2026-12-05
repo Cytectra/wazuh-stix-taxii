@@ -8,4 +8,4 @@
   TLS, auth, collections, and enabled toggle
 - Automatic Wazuh dashboard light/dark theme following
 - Dual-mode installers and dashboard imports
-- CI, unit tests, security policy, contributing guide
+- CI syntax checks, security policy, contributing guide
