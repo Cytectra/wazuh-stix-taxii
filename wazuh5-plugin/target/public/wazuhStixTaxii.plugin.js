@@ -5,6 +5,7 @@
   var APP_TITLE = 'STIX/TAXII Settings';
   var CATEGORY = { id: 'wazuh-server-management', label: 'Server management', order: 800 };
   var coreRef = null;
+  var chromeStart = null;
 
   function WazuhStixTaxiiPlugin() {}
   WazuhStixTaxiiPlugin.prototype.setup = function (core) {
@@ -17,9 +18,10 @@
       async mount(params) {
         // The Wazuh 5 chrome defaults its top-bar title to "Overview".
         // Name this tab after the app instead of inheriting the default.
-        if (coreRef && coreRef.chrome) {
-          if (typeof coreRef.chrome.setAppTitle === 'function') coreRef.chrome.setAppTitle(APP_TITLE);
-          if (typeof coreRef.chrome.setBreadcrumbs === 'function') coreRef.chrome.setBreadcrumbs([{ text: APP_TITLE }]);
+        var chrome = chromeStart || (coreRef && coreRef.chrome);
+        if (chrome) {
+          if (typeof chrome.setAppTitle === 'function') chrome.setAppTitle(APP_TITLE);
+          if (typeof chrome.setBreadcrumbs === 'function') chrome.setBreadcrumbs([{ text: APP_TITLE }]);
         }
         params.element.innerHTML = '';
         var frame = document.createElement('iframe');
@@ -32,7 +34,7 @@
     });
     return {};
   };
-  WazuhStixTaxiiPlugin.prototype.start = function () { return {}; };
+  WazuhStixTaxiiPlugin.prototype.start = function (core) { chromeStart = core.chrome; return {}; };
   WazuhStixTaxiiPlugin.prototype.stop = function () {};
 
   __osdBundles__.define('plugin/wazuhStixTaxii/public', function () {
