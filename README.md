@@ -11,7 +11,8 @@
 
 A lean, production-oriented STIX 2.1 / TAXII 2.1 integration for **Wazuh**.
 It pulls indicators from any TAXII 2.1 server, turns them into local detection
-data, and gives analysts two dashboards: intelligence coverage and IOC matches.
+data, and gives analysts multi-feed settings plus two dashboards: intelligence
+coverage and IOC matches.
 
 ```text
 TAXII 2.1 feed  →  SQLite + indexer  →  Wazuh detection  →  findings + dashboards
@@ -32,6 +33,9 @@ This project closes that gap without adding a second SOC platform:
   no per-alert call to an external TI API.
 - **Works on 5.x too.** Wazuh 5 removed integratord and CDB lists, so the Wazuh 5
   mode runs a scheduled retro-hunt and writes native WCS findings.
+- **Settings UI on both generations.** Wazuh 4 uses the custom SOC console;
+  Wazuh 5 gets a native dashboard plugin under **Server management** with
+  modal-based add/edit, test, sync, delete, and per-feed intervals.
 - **Small footprint.** Python standard library only. No Docker, PostgreSQL,
   Redis, Celery, or vendor agent required.
 
@@ -61,23 +65,25 @@ limitations, and test evidence.
 | **Wazuh 5.x detection** | Scheduled retro-hunt → WCS findings `wazuh-findings-v5-*` |
 | **Automation** | `systemd` timer, default every 15 minutes |
 | **Dashboards** | Threat Intelligence (STIX/TAXII) + IOC Matches |
+| **UI** | Wazuh 4 custom SOC console + Wazuh 5 dashboard plugin (Server management) |
 | **Dependencies** | Python 3.8+ standard library only |
 
-## UI-managed feeds vs installer config
+## Settings sources: UI or config file
 
-There are two independent ways to run the integration. Pick one source of
-truth per feed:
+There are two independent ways to run the integration. Pick one source of truth
+per feed:
 
 | Source | Where feed settings live | Who schedules sync |
 |---|---|---|
 | **Installer / CLI mode** | `config.json` on the Wazuh manager (Wazuh 4: `/var/ossec/etc/wazuh-stix-taxii/config.json`; Wazuh 5: `/etc/wazuh-stix-taxii/config.json`) | The installed systemd timer |
-| **Custom SOC console UI** | The `wazuh_soc` backend state database | The `wazuh_soc` scheduler |
+| **Wazuh 4 custom SOC console** | The `wazuh_soc` backend state database | The `wazuh_soc` scheduler |
+| **Wazuh 5 dashboard plugin** | The same `wazuh_soc` backend state database, via the dashboard proxy | The `wazuh_soc` scheduler |
 
-If you configure feeds in the **STIX/TAXII Feeds** UI, you do **not** need to
-edit `/var/ossec/etc/wazuh-stix-taxii/config.json`. That file is only used by
-the installer/CLI/systemd path in this repository. The UI backend stores feed
-credentials, interval, and last-sync state in its own database and runs the
-per-feed scheduler itself.
+If you configure feeds in the UI — either the Wazuh 4 SOC console or the Wazuh 5
+**Server management → STIX/TAXII Settings** page — you do **not** need to edit
+`/var/ossec/etc/wazuh-stix-taxii/config.json` for feed settings. The backend
+stores feed credentials, interval, and last-sync state and runs the per-feed
+scheduler.
 
 Do not configure the same feed in both places: you would get two independent
 sync jobs and potentially two copies of the data.
@@ -134,9 +140,10 @@ sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json
 
-# Optional: install the Wazuh 5 STIX/TAXII Settings plugin (Server management).
+# Optional but recommended: install the Wazuh 5 STIX/TAXII Settings plugin.
+# It adds Server management -> STIX/TAXII Settings.
 sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
-# Then restart wazuh-dashboard once.
+sudo systemctl restart wazuh-dashboard
 
 # Import the Wazuh 5 dashboards.
 NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
@@ -176,12 +183,19 @@ investigation workflow is available without integratord or CDB lists.
 
 The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
 **Server management** in the Wazuh 5 dashboard, like the Wazuh 4 custom console.
-It includes multi-feed CRUD, test, sync now, interval, TLS, authentication, and
-enabled/disabled controls. The page automatically follows the Wazuh dashboard
-light/dark theme. Add and edit open a focused modal; delete opens a confirmation
-modal instead of a browser prompt.
+
+![Wazuh 5 Server management menu](docs/images/wazuh5-stix-nav.png)
 
 ![Wazuh 5 STIX/TAXII settings](docs/images/wazuh5-stix-settings.png)
+
+It is a proper dashboard app, not a static saved object:
+
+- multiple feeds, each with its own interval, auth, TLS, and collections
+- **Add feed** and **Edit feed** open a focused modal
+- **Delete feed** opens a confirmation modal
+- **Test** and **Sync now** show loading state and refresh last/next sync
+- summary pills for feeds, enabled, connected, and scheduler state
+- responsive layout and automatic dashboard **light/dark theme** following
 
 ![Wazuh 5 STIX/TAXII add-feed modal](docs/images/wazuh5-stix-modal.png)
 
@@ -244,6 +258,8 @@ backend used by the Wazuh 4 custom console.
 - Network access to a **TAXII 2.1** server.
 - Python **3.8+**; both installers use the Wazuh-bundled Python.
 - Root access for installation (and one initial ruleset restart on Wazuh 4.x).
+- Wazuh 5 UI plugin only: the `wazuh_soc` backend must be reachable from the
+  dashboard (default `http://host.docker.internal:8787`).
 
 ## Repository layout
 
