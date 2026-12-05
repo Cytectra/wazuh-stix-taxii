@@ -1,0 +1,8 @@
+{
+  "name": "wazuh-stix-taxii",
+  "version": "1.0.0",
+  "description": "STIX/TAXII feed settings UI for Wazuh 5 dashboard",
+  "license": "GPL-2.0-only",
+  "private": true,
+  "pluginPlatform": {"version": "3.6.0"}
+}

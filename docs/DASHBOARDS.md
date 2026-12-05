@@ -108,3 +108,10 @@ If a count is zero, run the sync/retro-hunt and check
 ### IOC Matches — Wazuh findings — Wazuh 5.x
 
 ![Wazuh 5 IOC Matches dashboard](images/wazuh5-ioc-matches-dashboard.png)
+
+## Wazuh 5 settings UI
+
+The Wazuh 5 dashboard plugin adds **STIX/TAXII Settings** under **Server
+management**. See [WAZUH5.md](WAZUH5.md#settings-ui).
+
+![Wazuh 5 STIX/TAXII settings UI](images/wazuh5-stix-settings.png)

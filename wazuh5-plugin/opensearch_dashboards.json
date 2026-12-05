@@ -1,0 +1,10 @@
+{
+  "id": "wazuhStixTaxii",
+  "version": "1.0.0",
+  "opensearchDashboardsVersion": "3.6.0",
+  "server": true,
+  "ui": true,
+  "requiredPlugins": ["navigation", "opensearchDashboardsReact", "opensearchDashboardsUtils"],
+  "optionalPlugins": ["wazuhCore", "wazuh"],
+  "configPath": ["wazuh_stix_taxii"]
+}

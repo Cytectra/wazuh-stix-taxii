@@ -104,6 +104,36 @@ Configure TAXII and indexer access in `/etc/wazuh-stix-taxii/config.json`:
 
 Keep the file `640 root:wazuh-manager`.
 
+## Settings UI
+
+The `wazuh5-plugin/` plugin adds **STIX/TAXII Settings** under **Server
+management** in the Wazuh 5 dashboard. It supports multiple feeds, add/edit,
+test, sync now, delete, interval, TLS, auth, collections, and enabled toggle.
+
+![Wazuh 5 STIX/TAXII settings](images/wazuh5-stix-settings.png)
+
+Install:
+
+```bash
+docker cp wazuh5-plugin/. single-node-wazuh.dashboard:/usr/share/wazuh-dashboard/plugins/wazuhStixTaxii
+docker restart single-node-wazuh.dashboard
+```
+
+For a normal dashboard:
+
+```bash
+sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
+sudo systemctl restart wazuh-dashboard
+```
+
+The plugin proxies to the `wazuh_soc` backend:
+
+```text
+http://host.docker.internal:8787
+```
+
+Set `WAZUH_STIX_TAXII_BACKEND` if the backend is elsewhere.
+
 ## First run
 
 ```bash
@@ -141,6 +171,8 @@ Open:
   domain, IPv4, and URL
 - Dashboards imported: **27 saved objects, 0 errors**
 - Wazuh 5 IOC dashboard displayed the findings and per-indicator breakdown
+- Wazuh 5 dashboard plugin loaded under **Server management**
+- Add/delete feed through the Wazuh 5 UI verified against the live backend
 
 ![Wazuh 5 IOC Matches dashboard](images/wazuh5-ioc-matches-dashboard.png)
 

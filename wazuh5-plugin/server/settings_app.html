@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>STIX/TAXII Settings - Wazuh 5</title>
+<style>
+:root{--bg:#141519;--panel:#1d1e24;--panel2:#23242b;--border:rgba(255,255,255,.1);--text:#dfe5ef;--muted:#aab4c3;--blue:#0077cc;--red:#ff5c5c;--green:#4ade80;--teal:#00bfb3}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--teal)}button{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text);font:600 12.5px/1 inherit;cursor:pointer}button:hover{background:rgba(255,255,255,.07)}button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.danger{color:#ffb4b4;border-color:rgba(255,92,92,.35)}button:disabled{opacity:.5;cursor:default}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 24px 50px}h1{font-size:23px;margin:0 0 4px;color:#fff}.sub{color:var(--muted);font-size:13px;margin:0 0 20px}.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 20px;margin-bottom:16px}.card h2{font-size:15px;margin:0 0 14px;color:#fff}.grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:12px 18px}label{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8a93a1;margin-bottom:5px}input,select{width:100%;height:34px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:#101116;color:var(--text);font:13px/1 inherit}input[type=checkbox]{width:auto;height:auto}.check{display:flex;align-items:center;gap:8px;margin-top:13px;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.hint{font-size:12px;color:#7c8797;margin-top:6px}.feed{border:1px solid var(--border);border-radius:9px;padding:15px 16px;margin-bottom:10px;background:var(--panel2)}.feed-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.feed-name{font-weight:700;color:#fff}.feed-url{color:var(--muted);font:12px ui-monospace,monospace;margin:5px 0 9px;word-break:break-all}.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.badge{font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.07);color:#c6d0dd}.badge.on{background:rgba(74,222,128,.16);color:#b7f7c8}.badge.off{background:rgba(255,92,92,.15);color:#ffc2c2}.badge.conn{background:rgba(0,191,179,.16);color:#9ff5ef}.meta{display:flex;gap:22px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.meta b{display:block;color:#7c8797;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}.feed-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}.status{margin-top:12px;padding:10px 12px;border-radius:6px;border:1px solid var(--border);white-space:pre-wrap;font-size:12.5px;color:var(--muted);display:none}.status.show{display:block}.status.ok{color:#b7f7c8;border-color:rgba(74,222,128,.5)}.status.bad{color:#ffc2c2;border-color:rgba(255,92,92,.5)}.empty{padding:20px;color:var(--muted);text-align:center;border:1px dashed var(--border);border-radius:8px}.sep{border-top:1px solid var(--border);margin:16px 0}.flex-end{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>STIX/TAXII Feeds</h1>
+  <p class="sub">Manage multiple TAXII 2.1 sources. Each feed keeps its own sync interval; credentials are stored server-side and shown masked.</p>
+  <div id="status" class="status"></div>
+  <section class="card">
+    <h2 id="form-title">Add feed</h2>
+    <form id="feed-form" autocomplete="off">
+      <input type="hidden" id="feed-id" />
+      <div class="grid">
+        <div><label for="name">Feed name</label><input id="name" required placeholder="e.g. Cytectra TAXII"/></div>
+        <div><label for="taxii_url">TAXII discovery URL</label><input id="taxii_url" type="url" required placeholder="https://taxii.example.com/taxii2/"/></div>
+        <div><label for="api_root">API root (optional)</label><input id="api_root" type="url" placeholder="auto-discovered"/></div>
+        <div><label for="collections">Collections</label><input id="collections" placeholder="comma-separated IDs (empty = all)"/></div>
+        <div><label for="auth_type">Authentication</label><select id="auth_type"><option value="none">none</option><option value="basic">basic</option><option value="bearer">bearer</option></select></div>
+        <div><label for="username">Username</label><input id="username" placeholder="basic auth username"/></div>
+        <div><label for="password">Password</label><input id="password" type="password" placeholder="leave empty to keep saved"/></div>
+        <div><label for="token">Bearer token</label><input id="token" type="password" placeholder="leave empty to keep saved"/></div>
+        <div><label for="interval_minutes">Sync interval (minutes)</label><input id="interval_minutes" type="number" min="1" value="60"/></div>
+        <div><label for="verify_tls">TLS</label><select id="verify_tls"><option value="true">Verify certificate</option><option value="false">Skip verification (lab)</option></select></div>
+      </div>
+      <label class="check"><input id="enabled" type="checkbox" checked/> Enabled (scheduled sync)</label>
+      <div class="actions">
+        <button type="submit" class="primary" id="save">Save feed</button>
+        <button type="button" id="cancel-edit" style="display:none">Cancel edit</button>
+        <button type="button" id="reload">Reload</button>
+      </div>
+    </form>
+  </section>
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px"><h2 style="font-size:16px;margin:0">Feeds</h2><span id="count" class="badge">0 feeds</span></div>
+    <div id="feeds"></div>
+  </section>
+</main>
+<script>
+(function(){
+  'use strict';
+  var API = '/api/wazuh_stix_taxii';
+  var $ = function(id){ return document.getElementById(id); };
+  var editing = null;
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function status(text, kind){ var n=$('status'); n.textContent=text||''; n.className='status'+(text?' show':'')+(kind?' '+kind:''); }
+  function req(method, suffix, body){
+    var opts={method:method,credentials:'same-origin',headers:{'Content-Type':'application/json','osd-xsrf':'true'}};
+    if(body!==undefined) opts.body=JSON.stringify(body);
+    return fetch(API+suffix,opts).then(function(r){ return r.text().then(function(t){ var d={}; try{d=t?JSON.parse(t):{};}catch(e){d={raw:t};} if(!r.ok){var e=d.error||d; throw new Error(typeof e==='string'?e:(e.message||JSON.stringify(e)));} return d; }); });
+  }
+  function val(id){ var n=$(id); return n?n.value.trim():''; }
+  function fmt(iso){ if(!iso) return 'never'; try{return new Date(iso).toLocaleString();}catch(e){return iso;} }
+  function payload(){
+    var cols=val('collections');
+    var p={name:val('name'),taxii_url:val('taxii_url'),api_root:val('api_root')||null,collections:cols?cols.split(',').map(function(s){return s.trim();}).filter(Boolean):[],auth_type:$('auth_type').value,username:val('username'),verify_tls:$('verify_tls').value==='true',interval_minutes:parseInt(val('interval_minutes')||'60',10)||60,enabled:$('enabled').checked};
+    if(val('password')) p.password=val('password');
+    if(val('token')) p.token=val('token');
+    return p;
+  }
+  function resetForm(){
+    editing=null; $('form-title').textContent='Add feed'; $('save').textContent='Save feed'; $('cancel-edit').style.display='none';
+    ['feed-id','name','taxii_url','api_root','collections','username','password','token'].forEach(function(id){$(id).value='';});
+    $('auth_type').value='none'; $('interval_minutes').value='60'; $('verify_tls').value='true'; $('enabled').checked=true;
+  }
+  function fillForm(f){
+    editing=f; $('form-title').textContent='Edit feed'; $('save').textContent='Update feed'; $('cancel-edit').style.display='inline-block';
+    $('feed-id').value=f.id||''; $('name').value=f.name||''; $('taxii_url').value=f.taxii_url||''; $('api_root').value=f.api_root||'';
+    $('collections').value=Array.isArray(f.collections)?f.collections.join(', '):''; $('auth_type').value=f.auth_type||'none'; $('username').value=f.username||'';
+    $('interval_minutes').value=f.interval_minutes||60; $('verify_tls').value=f.verify_tls?'true':'false'; $('enabled').checked=f.enabled!==false;
+    $('password').value=''; $('token').value=''; $('password').placeholder=f.has_password?'•••• saved — leave empty to keep':'password';
+    $('token').placeholder=f.has_token?'•••• saved — leave empty to keep':'token';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function render(feeds){
+    $('count').textContent=feeds.length+' feed'+(feeds.length===1?'':'s');
+    var host=$('feeds'); host.innerHTML='';
+    if(!feeds.length){ host.innerHTML='<div class="empty">No feeds yet. Add a TAXII source above.</div>'; return; }
+    feeds.forEach(function(f){
+      var el=document.createElement('div'); el.className='feed';
+      var st=f.enabled?(f.connected?'Enabled / connected':'Enabled / not tested'):'Disabled';
+      el.innerHTML='<div class="feed-top"><div><div class="feed-name">'+esc(f.name)+'</div><div class="feed-url">'+esc(f.taxii_url||'')+'</div></div><span class="badge '+(f.enabled?'on':'off')+'">'+esc(st)+'</span></div>'+
+        '<div class="badges"><span class="badge">'+esc(f.auth_type||'none')+'</span><span class="badge">'+(f.verify_tls?'TLS verify':'TLS skip')+'</span><span class="badge">'+esc(f.interval_minutes)+' min</span><span class="badge">'+esc(f.collections&&f.collections.length?f.collections.length+' collection(s)':'all collections')+'</span></div>'+
+        '<div class="meta"><div><b>Last test</b>'+(f.last_test?(f.last_test.ok?'OK ':'failed ')+fmt(f.last_test.checked_at):'never')+'</div><div><b>Last sync</b>'+(f.last_sync?esc(f.last_sync.status||'')+' '+fmt(f.last_sync.finished_at):'never')+'</div><div><b>Next sync</b>'+esc(f.next_sync_at?fmt(f.next_sync_at):(f.enabled?'due now':'disabled'))+'</div><div><b>Objects</b>'+esc((f.last_sync&&f.last_sync.summary&&f.last_sync.summary.totals&&f.last_sync.summary.totals.total)||0)+'</div></div>'+
+        '<div class="feed-actions"><button type="button" class="primary" data-ac="test" data-id="'+esc(f.id)+'">Test</button><button type="button" data-ac="sync" data-id="'+esc(f.id)+'">Sync now</button><button type="button" data-ac="edit" data-id="'+esc(f.id)+'">Edit</button><button type="button" class="danger" data-ac="delete" data-id="'+esc(f.id)+'">Delete</button></div>';
+      host.appendChild(el);
+    });
+  }
+  function load(){
+    status('Loading feeds...','');
+    req('GET','/feeds').then(function(d){ render(d.feeds||[]); status('Loaded '+(d.count||0)+' feed(s). Scheduler: '+(d.scheduler&&d.scheduler.running?'running':'stopped')+'.','ok'); }).catch(function(e){ status('Could not load feeds: '+e.message+'\nEnsure the wazuh_soc backend is running and reachable from the dashboard.','bad'); });
+  }
+  function busy(flag){ ['save','cancel-edit','reload'].forEach(function(id){$(id).disabled=flag;}); }
+  $('feed-form').addEventListener('submit', function(ev){ ev.preventDefault(); busy(true); status('Saving feed...'); var id=$('feed-id').value; var p=payload();
+    req(id?'PUT':'POST', id?('/feeds/'+encodeURIComponent(id)):'/feeds', p).then(function(){ status('Feed saved.','ok'); resetForm(); load(); }).catch(function(e){ status('Save failed: '+e.message,'bad'); }).then(function(){busy(false);});
+  });
+  $('cancel-edit').addEventListener('click', resetForm);
+  $('reload').addEventListener('click', load);
+  $('feeds').addEventListener('click', function(ev){
+    var b=ev.target.closest('button[data-ac]'); if(!b) return; var id=b.getAttribute('data-id'); var ac=b.getAttribute('data-ac');
+    if(ac==='edit'){ req('GET','/feeds/'+encodeURIComponent(id)).then(function(d){ fillForm(d.feed||d); }).catch(function(e){status('Load feed failed: '+e.message,'bad');}); return; }
+    if(ac==='delete'){ if(!confirm('Delete this feed? The feed configuration is removed; existing IOC data is retained.')) return; b.disabled=true; req('DELETE','/feeds/'+encodeURIComponent(id)).then(function(){status('Feed deleted.','ok');load();}).catch(function(e){status('Delete failed: '+e.message,'bad');b.disabled=false;}); return; }
+    b.disabled=true; status(ac==='sync'?'Sync running...':'Testing connection...');
+    req('POST','/feeds/'+encodeURIComponent(id)+(ac==='sync'?'/sync':'/test')).then(function(d){ status((ac==='sync'?'Sync ':'Test ')+(d.status||'done')+(d.summary?'\n'+JSON.stringify(d.summary,null,2):''), d.ok===false?'bad':'ok'); load(); }).catch(function(e){ status((ac==='sync'?'Sync':'Test')+' failed: '+e.message,'bad'); b.disabled=false; });
+  });
+  load();
+})();
+</script>
+</body>
+</html>

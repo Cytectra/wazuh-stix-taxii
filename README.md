@@ -134,6 +134,10 @@ sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json
 
+# Optional: install the Wazuh 5 STIX/TAXII Settings plugin (Server management).
+sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
+# Then restart wazuh-dashboard once.
+
 # Import the Wazuh 5 dashboards.
 NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \
 DASHBOARD_URL=https://127.0.0.1:443 \
@@ -167,6 +171,39 @@ Wazuh 5 mode converts TAXII matches into native WCS findings, so the same
 investigation workflow is available without integratord or CDB lists.
 
 ![IOC Matches — Wazuh 5 findings](docs/images/wazuh5-ioc-matches-dashboard.png)
+
+## Wazuh 5 settings UI
+
+The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
+**Server management** in the Wazuh 5 dashboard, like the Wazuh 4 custom console.
+It includes multi-feed CRUD, test, sync now, interval, TLS, authentication, and
+enabled/disabled controls.
+
+![Wazuh 5 STIX/TAXII settings](docs/images/wazuh5-stix-settings.png)
+
+### Install the plugin
+
+```bash
+# container lab
+docker cp wazuh5-plugin/. single-node-wazuh.dashboard:/usr/share/wazuh-dashboard/plugins/wazuhStixTaxii
+docker restart single-node-wazuh.dashboard
+
+# normal Wazuh 5 dashboard
+sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
+sudo systemctl restart wazuh-dashboard
+```
+
+The plugin proxies to the `wazuh_soc` backend on port `8787`. Override the
+backend URL with the `WAZUH_STIX_TAXII_BACKEND` environment variable on the
+dashboard service:
+
+```yaml
+environment:
+  - WAZUH_STIX_TAXII_BACKEND=http://host.docker.internal:8787
+```
+
+The backend must expose `/api/integrations/stix-taxii/feeds`. This is the same
+backend used by the Wazuh 4 custom console.
 
 ## How it works
 
@@ -227,6 +264,7 @@ investigation workflow is available without integratord or CDB lists.
 │   ├── wazuh-stix-taxii-dashboards.ndjson
 │   ├── wazuh-stix-taxii-dashboards-wazuh5.ndjson
 │   └── import_dashboards.sh
+├── wazuh5-plugin/                 # Wazuh 5 dashboard settings UI plugin
 └── docs/
     ├── INSTALL.md
     ├── DASHBOARDS.md
@@ -243,7 +281,7 @@ investigation workflow is available without integratord or CDB lists.
 | [Dashboards](docs/DASHBOARDS.md) | Both dashboard sets, import, and data requirements |
 | [Configuration](docs/CONFIGURATION.md) | TAXII, indicator, output, store, logging, and Wazuh 5 options |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Auth/TLS, empty data, timer failures, Wazuh 5 findings |
-| [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, limitations, and test evidence |
+| [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, dashboard UI, limitations, and test evidence |
 
 ## Security notes
 
