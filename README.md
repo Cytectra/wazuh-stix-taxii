@@ -178,9 +178,12 @@ The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
 **Server management** in the Wazuh 5 dashboard, like the Wazuh 4 custom console.
 It includes multi-feed CRUD, test, sync now, interval, TLS, authentication, and
 enabled/disabled controls. The page automatically follows the Wazuh dashboard
-light/dark theme.
+light/dark theme. Add and edit open a focused modal; delete opens a confirmation
+modal instead of a browser prompt.
 
 ![Wazuh 5 STIX/TAXII settings](docs/images/wazuh5-stix-settings.png)
+
+![Wazuh 5 STIX/TAXII add-feed modal](docs/images/wazuh5-stix-modal.png)
 
 ### Install the plugin
 
