@@ -34,6 +34,7 @@ def test_wazuh5_plugin_manifest_and_entrypoints():
     public = open(os.path.join(plugin, "target", "public",
                                "wazuhStixTaxii.plugin.js")).read()
     assert "__osdBundles__.define('plugin/wazuhStixTaxii/public'" in public
+    assert "setAppTitle" in public
 
 
 def test_shell_entrypoints_are_syntactically_valid():
