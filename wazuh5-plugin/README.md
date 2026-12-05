@@ -34,4 +34,5 @@ Server management
 ```
 
 Supports multiple feeds, add/edit, test, sync now, delete, per-feed interval,
-TLS, auth, collections, and enabled toggle.
+TLS, auth, collections, and enabled toggle. The page automatically follows the
+Wazuh dashboard light/dark theme.

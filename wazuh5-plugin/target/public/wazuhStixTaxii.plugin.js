@@ -17,7 +17,7 @@
         var frame = document.createElement('iframe');
         frame.src = '/api/wazuh_stix_taxii/settings-app';
         frame.title = APP_TITLE;
-        frame.style.cssText = 'border:0;width:100%;height:calc(100vh - 100px);min-height:720px;display:block;background:#141519';
+        frame.style.cssText = 'border:0;width:100%;height:calc(100vh - 100px);min-height:720px;display:block;background:transparent';
         params.element.appendChild(frame);
         return function () { try { params.element.removeChild(frame); } catch (e) {} };
       },

@@ -177,7 +177,8 @@ investigation workflow is available without integratord or CDB lists.
 The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
 **Server management** in the Wazuh 5 dashboard, like the Wazuh 4 custom console.
 It includes multi-feed CRUD, test, sync now, interval, TLS, authentication, and
-enabled/disabled controls.
+enabled/disabled controls. The page automatically follows the Wazuh dashboard
+light/dark theme.
 
 ![Wazuh 5 STIX/TAXII settings](docs/images/wazuh5-stix-settings.png)
 

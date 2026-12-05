@@ -109,6 +109,7 @@ Keep the file `640 root:wazuh-manager`.
 The `wazuh5-plugin/` plugin adds **STIX/TAXII Settings** under **Server
 management** in the Wazuh 5 dashboard. It supports multiple feeds, add/edit,
 test, sync now, delete, interval, TLS, auth, collections, and enabled toggle.
+The page automatically follows the Wazuh 5 dashboard light/dark theme.
 
 ![Wazuh 5 STIX/TAXII settings](images/wazuh5-stix-settings.png)
 
