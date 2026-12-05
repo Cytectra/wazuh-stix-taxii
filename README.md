@@ -202,6 +202,8 @@ investigation workflow is available without integratord or CDB lists.
 
 ![IOC Matches — Wazuh 5 findings](docs/images/wazuh5-ioc-matches-dashboard.png)
 
+Cloud test evidence: [Azure Wazuh 5 test](docs/AZURE-TEST.md).
+
 ## Wazuh 5 settings UI
 
 The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
@@ -325,6 +327,7 @@ backend used by the Wazuh 4 custom console.
 | [Configuration](docs/CONFIGURATION.md) | TAXII, indicator, output, store, logging, and Wazuh 5 options |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Auth/TLS, empty data, timer failures, Wazuh 5 findings |
 | [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, dashboard UI, limitations, and test evidence |
+| [Azure Wazuh 5 test](docs/AZURE-TEST.md) | Cloud deployment, sync, findings, dashboard, and cleanup evidence |
 
 ## Security notes
 
