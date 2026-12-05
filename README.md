@@ -172,6 +172,13 @@ Wazuh 4.14.x matched alerts, affected agents, rule levels, and matched indicator
 
 ![IOC Matches — Wazuh alerts (STIX/TAXII) dashboard](docs/images/ioc-matches-dashboard.png)
 
+### Threat Intelligence (STIX/TAXII) — Wazuh 5
+
+The Wazuh 5 Threat Intelligence dashboard reads the synced indicator index:
+coverage, feeds, confidence, expiry, top labels, and an indicator explorer.
+
+![Wazuh 5 Threat Intelligence (STIX/TAXII) dashboard](docs/images/wazuh5-threat-intelligence-dashboard.png)
+
 ### IOC Matches — Wazuh findings (Wazuh 5)
 
 Wazuh 5 mode converts TAXII matches into native WCS findings, so the same
