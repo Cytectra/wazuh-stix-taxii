@@ -334,6 +334,7 @@ See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 | [Azure test](docs/AZURE-TEST.md) | Cloud deployment, findings, dashboards, cleanup |
 | [Scale](docs/SCALE.md) | 10M-row benchmark, capacity planning, event scan bounds |
 | [Multi-node](docs/MULTI-NODE.md) | Singleton jobs, CDB/state distribution, HA backend plan |
+| [Multi-node upgrade](docs/UPGRADE-MULTI-NODE.md) | Rolling upgrade runbook, pause/resume, rollback |
 | [Production checklist](PRODUCTION.md) | Readiness gaps and hardening status |
 | [Security policy](SECURITY.md) | Security model, supported versions, reporting |
 

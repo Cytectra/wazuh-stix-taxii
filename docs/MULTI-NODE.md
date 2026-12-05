@@ -197,7 +197,13 @@ Minimum production controls:
 - test failover with the sync node down
 - test one manager node down while CDB and integratord remain healthy
 
-## 6. What still needs code work
+## 6. Upgrading the multi-node deployment
+
+See [UPGRADE-MULTI-NODE.md](UPGRADE-MULTI-NODE.md) for the rolling upgrade
+runbook: pause the singleton, workers first, master last, distribute lists,
+resume, and roll back if a node fails its checks.
+
+## 7. What still needs code work
 
 | Item | Status |
 |---|---|
