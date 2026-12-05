@@ -68,7 +68,9 @@
     "max_events": 5000,
     "rule_id": "100790",
     "rule_name": "STIX/TAXII IOC match",
-    "rule_level": "high"
+    "rule_level": "high",
+    "scan_page_size": 500,
+    "scan_max_events": 5000
   },
   "logging": {
     "level": "INFO",
