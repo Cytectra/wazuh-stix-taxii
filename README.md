@@ -333,6 +333,7 @@ See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
 | [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, settings UI, limitations, evidence |
 | [Azure test](docs/AZURE-TEST.md) | Cloud deployment, findings, dashboards, cleanup |
 | [Scale](docs/SCALE.md) | 10M-row benchmark, capacity planning, event scan bounds |
+| [Multi-node](docs/MULTI-NODE.md) | Singleton jobs, CDB/state distribution, HA backend plan |
 | [Production checklist](PRODUCTION.md) | Readiness gaps and hardening status |
 | [Security policy](SECURITY.md) | Security model, supported versions, reporting |
 
@@ -368,7 +369,8 @@ If your environment is already built around OpenCTI, also look at:
   Wazuh integratord lookup against OpenCTI STIX indicators.
 
 This project is intentionally narrower: a generic, dependency-light TAXII
-client with native Wazuh detection and a clear production/preview split.
+client with native Wazuh detection and a clear production/preview split. See
+[docs/MULTI-NODE.md](docs/MULTI-NODE.md) for the multi-node deployment path.
 
 ## License
 
