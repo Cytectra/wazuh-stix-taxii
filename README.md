@@ -1,66 +1,52 @@
 # Wazuh STIX/TAXII
 
-**Turn TAXII threat intelligence into native Wazuh findings — on Wazuh 4.14.x and Wazuh 5.x.**
+**Bring TAXII threat intelligence into Wazuh — with native detection on Wazuh 4.14.x and a tested Wazuh 5 compatibility path.**
 
 [![Wazuh 4.14.x](https://img.shields.io/badge/Wazuh-4.14.x-005571?style=flat-square)](https://wazuh.com/)
-[![Wazuh 5.x](https://img.shields.io/badge/Wazuh-5.x-005571?style=flat-square)](https://wazuh.com/)
+[![Wazuh 5.x preview](https://img.shields.io/badge/Wazuh-5.x-preview-orange?style=flat-square)](https://wazuh.com/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-6f42c1?style=flat-square)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![TAXII 2.1](https://img.shields.io/badge/TAXII-2.1-6f42c1?style=flat-square)](https://oasis-open.github.io/cti-documentation/taxii/intro)
 [![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-success?style=flat-square)](LICENSE)
 
-A lean, production-oriented STIX 2.1 / TAXII 2.1 integration for **Wazuh**.
-It pulls indicators from any TAXII 2.1 server, turns them into local detection
-data, and gives analysts multi-feed settings plus two dashboards: intelligence
-coverage and IOC matches.
+A lean, auditable STIX 2.1 / TAXII 2.1 integration for Wazuh. It syncs indicators
+from one or more TAXII sources, detects IOC matches, and ships two operator
+dashboards — without adding a full OpenCTI, MISP, or external SIEM stack.
 
 ```text
 TAXII 2.1 feed  →  SQLite + indexer  →  Wazuh detection  →  findings + dashboards
 ```
 
-## Project status
-
-**Production target: Wazuh 4.14.x.** The CDB, analysisd rules, integratord
-enrichment, installer, and dashboards are the supported production path.
-
-**Wazuh 5.x is a compatibility preview.** It has been tested with
-`5.0.0-rc2`, not a stable Wazuh 5 release. Wazuh 5 removed `<integration>` and
-CDB lists, so this mode uses scheduled retro-hunt findings instead of native
-integratord enrichment; the dashboard settings plugin also requires a running
-`wazuh_soc` backend. Do not treat the Wazuh 5 path as production-certified
-until Wazuh 5 is GA and the Wazuh 5 native content-management adapter is
-implemented and tested.
-
-See [PRODUCTION.md](PRODUCTION.md) for the readiness checklist and
-[SECURITY.md](SECURITY.md) for the security model and reporting process.
+> **Production scope:** Wazuh **4.14.x** is the supported production target.
+> Wazuh **5.x** is a compatibility preview tested against `5.0.0-rc2`; it is not
+> production-certified until Wazuh 5 reaches GA and the native content-management
+> adapter is complete. See [PRODUCTION.md](PRODUCTION.md).
 
 ## Why this exists
 
 Wazuh is excellent at collecting and correlating telemetry. Threat intelligence
-usually arrives as STIX/TAXII, but Wazuh does not ship a native TAXII client.
-The usual workarounds add either a full OpenCTI stack, a MISP hop, or a fragile
+usually arrives as STIX/TAXII, but Wazuh does not ship a native TAXII client. The
+usual workarounds add a full OpenCTI stack, a MISP hop, or a fragile
 cron-and-CSV script.
 
-This project closes that gap without adding a second SOC platform:
+This project closes that gap while keeping the detection path native:
 
-- **TAXII in, Wazuh out.** One sync engine moves indicators from any TAXII 2.1
-  discovery endpoint into the manager you already run.
+- **TAXII in, Wazuh out.** One sync engine handles any TAXII 2.1 discovery URL.
 - **Native on 4.14.x.** CDB lists, analysisd rules, and integratord enrichment —
   no per-alert call to an external TI API.
-- **Works on 5.x too.** Wazuh 5 removed integratord and CDB lists, so the Wazuh 5
+- **Clear Wazuh 5 path.** Wazuh 5 removed integratord and CDB lists; the Wazuh 5
   mode runs a scheduled retro-hunt and writes native WCS findings.
-- **Settings UI on both generations.** Wazuh 4 uses the custom SOC console;
-  Wazuh 5 gets a native dashboard plugin under **Server management** with
-  modal-based add/edit, test, sync, delete, and per-feed intervals.
+- **Settings UI.** Wazuh 4 uses the custom SOC console; Wazuh 5 gets a dashboard
+  plugin under **Server management** with modal-based multi-feed CRUD.
 - **Small footprint.** Python standard library only. No Docker, PostgreSQL,
-  Redis, Celery, or vendor agent required.
+  Redis, Celery, or vendor agent required on the manager.
 
 ## Compatibility
 
 | Wazuh version | Detection path | Status |
 |---|---|---|
-| **4.14.x** | CDB lists + analysisd rules + integratord | ✅ Supported and tested |
-| **5.x** | TAXII sync + scheduled retro-hunt → WCS findings | ✅ Supported and tested on 5.0.0-rc2 |
+| **4.14.x** | CDB lists + analysisd rules + integratord | ✅ **Production target** |
+| **5.x** | TAXII sync + scheduled retro-hunt → WCS findings | ⚠️ **Preview**, tested on `5.0.0-rc2` |
 
 Wazuh 5 removed `<integration>` and CDB lists. In Wazuh 5 mode, the timer runs
 the TAXII sync and then a retro-hunt that compares events in
@@ -68,8 +54,8 @@ the TAXII sync and then a retro-hunt that compares events in
 `wazuh-findings-v5-*`. Wazuh 5's built-in CTI continues to provide Wazuh-owned
 inline intelligence; this mode adds external TAXII feeds.
 
-See **[docs/WAZUH5.md](docs/WAZUH5.md)** for the Wazuh 5 architecture,
-limitations, and test evidence.
+See [docs/WAZUH5.md](docs/WAZUH5.md) for architecture and limitations, and
+[docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the cloud test evidence.
 
 ## At a glance
 
@@ -81,28 +67,39 @@ limitations, and test evidence.
 | **Wazuh 5.x detection** | Scheduled retro-hunt → WCS findings `wazuh-findings-v5-*` |
 | **Automation** | `systemd` timer, default every 15 minutes |
 | **Dashboards** | Threat Intelligence (STIX/TAXII) + IOC Matches |
-| **UI** | Wazuh 4 custom SOC console + Wazuh 5 dashboard plugin (Server management) |
+| **UI** | Wazuh 4 custom SOC console + Wazuh 5 dashboard plugin |
 | **Dependencies** | Python 3.8+ standard library only |
 
-## Settings sources: UI or config file
+## What you get
 
-There are two independent ways to run the integration. Pick one source of truth
-per feed:
+- **Multi-feed TAXII sync** — one or more sources, each with its own auth, TLS,
+  collections, interval, and enabled state.
+- **Five CDB lists** on Wazuh 4.14.x — `stix-ip`, `stix-domain`, `stix-url`,
+  `stix-hash`, and `stix-email`; analysisd hot-reloads them after each sync.
+- **Native IOC rules** on Wazuh 4.14.x — matches happen during event processing,
+  not through an external API call.
+- **Wazuh 5 findings adapter** — scheduled retro-hunt writes WCS findings with
+  feed, indicator, match field, and original event context.
+- **Two analyst dashboards** — one for intelligence health, one for IOC matches.
+- **UI on both generations** — multi-feed CRUD, tests, manual sync, per-feed
+  intervals, theme-aware modals.
+- **Installers and cleanup tools** — top-level `install.sh`, `verify.sh`, and
+  `uninstall.sh` dispatch by Wazuh version.
+
+## Settings: UI or config file
+
+Pick one source of truth per feed.
 
 | Source | Where feed settings live | Who schedules sync |
 |---|---|---|
-| **Installer / CLI mode** | `config.json` on the Wazuh manager (Wazuh 4: `/var/ossec/etc/wazuh-stix-taxii/config.json`; Wazuh 5: `/etc/wazuh-stix-taxii/config.json`) | The installed systemd timer |
-| **Wazuh 4 custom SOC console** | The `wazuh_soc` backend state database | The `wazuh_soc` scheduler |
-| **Wazuh 5 dashboard plugin** | The same `wazuh_soc` backend state database, via the dashboard proxy | The `wazuh_soc` scheduler |
+| **Installer / CLI mode** | `config.json` (Wazuh 4: `/var/ossec/etc/wazuh-stix-taxii/config.json`; Wazuh 5: `/etc/wazuh-stix-taxii/config.json`) | Installed systemd timer |
+| **Wazuh 4 custom SOC console** | `wazuh_soc` backend state database | `wazuh_soc` scheduler |
+| **Wazuh 5 dashboard plugin** | The same `wazuh_soc` backend state database, via the dashboard proxy | `wazuh_soc` scheduler |
 
-If you configure feeds in the UI — either the Wazuh 4 SOC console or the Wazuh 5
-**Server management → STIX/TAXII Settings** page — you do **not** need to edit
-`/var/ossec/etc/wazuh-stix-taxii/config.json` for feed settings. The backend
-stores feed credentials, interval, and last-sync state and runs the per-feed
-scheduler.
-
-Do not configure the same feed in both places: you would get two independent
-sync jobs and potentially two copies of the data.
+If you configure feeds in the UI, you do **not** need to edit the feed section of
+`config.json`; the backend stores credentials, interval, and last-sync state and
+runs the per-feed scheduler itself. Do not configure the same feed in both
+places: that creates two sync jobs.
 
 ## Quick start
 
@@ -140,8 +137,8 @@ Open **Wazuh Dashboard → Dashboards**:
 
 ### Wazuh 5.x
 
-The same top-level installer auto-detects Wazuh 5 and selects the retro-hunt
-findings mode. There is no `ossec.conf`, CDB, rules, or integratord step:
+The top-level installer auto-detects Wazuh 5 and selects the retro-hunt findings
+mode. There is no `ossec.conf`, CDB, rules, or integratord step:
 
 ```bash
 sudo cp -a wazuh-stix-taxii /opt/wazuh-stix-taxii
@@ -156,8 +153,7 @@ sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json
 
-# Optional but recommended: install the Wazuh 5 STIX/TAXII Settings plugin.
-# It adds Server management -> STIX/TAXII Settings.
+# Optional but recommended: install the Wazuh 5 settings UI plugin.
 sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
 sudo systemctl restart wazuh-dashboard
 
@@ -173,107 +169,82 @@ Open:
 - **Threat Intelligence (STIX/TAXII)**
 - **IOC Matches — Wazuh findings (STIX/TAXII)**
 
-## Dashboard previews
-
-### Threat Intelligence (STIX/TAXII)
-
-Indicator coverage, feed health, confidence, expiry, and observable types — the
-view to check before you trust the detections.
-
-![Threat Intelligence (STIX/TAXII) dashboard](docs/images/threat-intelligence-dashboard.png)
-
-### IOC Matches — Wazuh alerts (STIX/TAXII)
-
-Wazuh 4.14.x matched alerts, affected agents, rule levels, and matched indicators.
-
-![IOC Matches — Wazuh alerts (STIX/TAXII) dashboard](docs/images/ioc-matches-dashboard.png)
-
-### Threat Intelligence (STIX/TAXII) — Wazuh 5
-
-The Wazuh 5 Threat Intelligence dashboard reads the synced indicator index:
-coverage, feeds, confidence, expiry, top labels, and an indicator explorer.
-
-![Wazuh 5 Threat Intelligence (STIX/TAXII) dashboard](docs/images/wazuh5-threat-intelligence-dashboard.png)
-
-### IOC Matches — Wazuh findings (Wazuh 5)
-
-Wazuh 5 mode converts TAXII matches into native WCS findings, so the same
-investigation workflow is available without integratord or CDB lists.
-
-![IOC Matches — Wazuh 5 findings](docs/images/wazuh5-ioc-matches-dashboard.png)
-
-Cloud test evidence: [Azure Wazuh 5 test](docs/AZURE-TEST.md).
-
 ## Wazuh 5 settings UI
 
 The `wazuh5-plugin/` dashboard plugin adds **STIX/TAXII Settings** under
-**Server management** in the Wazuh 5 dashboard, like the Wazuh 4 custom console.
+**Server management**. It is a proper dashboard app with multi-feed CRUD, test,
+manual sync, per-feed interval, TLS, auth, collections, and enabled state.
 
 ![Wazuh 5 Server management menu](docs/images/wazuh5-stix-nav.png)
 
 ![Wazuh 5 STIX/TAXII settings](docs/images/wazuh5-stix-settings.png)
 
-It is a proper dashboard app, not a static saved object:
-
-- multiple feeds, each with its own interval, auth, TLS, and collections
-- **Add feed** and **Edit feed** open a focused modal
-- **Delete feed** opens a confirmation modal
-- **Test** and **Sync now** show loading state and refresh last/next sync
-- summary pills for feeds, enabled, connected, and scheduler state
-- responsive layout and automatic dashboard **light/dark theme** following
+Add and edit use a focused modal; delete uses a confirmation modal. The page
+automatically follows the Wazuh dashboard light/dark theme.
 
 ![Wazuh 5 STIX/TAXII add-feed modal](docs/images/wazuh5-stix-modal.png)
 
 ### Install the plugin
 
 ```bash
-# container lab
+# Container lab
 docker cp wazuh5-plugin/. single-node-wazuh.dashboard:/usr/share/wazuh-dashboard/plugins/wazuhStixTaxii
 docker restart single-node-wazuh.dashboard
 
-# normal Wazuh 5 dashboard
+# Normal Wazuh 5 dashboard
 sudo ./wazuh5-plugin/install.sh /usr/share/wazuh-dashboard
 sudo systemctl restart wazuh-dashboard
 ```
 
-The plugin proxies to the `wazuh_soc` backend on port `8787`. Override the
-backend URL with the `WAZUH_STIX_TAXII_BACKEND` environment variable on the
-dashboard service:
+The plugin proxies to the `wazuh_soc` backend (default
+`http://host.docker.internal:8787`). Override it with
+`WAZUH_STIX_TAXII_BACKEND` on the dashboard service. The backend must expose
+`/api/integrations/stix-taxii/feeds`.
 
-```yaml
-environment:
-  - WAZUH_STIX_TAXII_BACKEND=http://host.docker.internal:8787
-```
+## Dashboard previews
 
-The backend must expose `/api/integrations/stix-taxii/feeds`. This is the same
-backend used by the Wazuh 4 custom console.
+### Threat Intelligence (STIX/TAXII) — Wazuh 4.14.x and Wazuh 5
+
+![Threat Intelligence (STIX/TAXII) dashboard](docs/images/threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh alerts (Wazuh 4.14.x)
+
+![IOC Matches — Wazuh alerts (STIX/TAXII) dashboard](docs/images/ioc-matches-dashboard.png)
+
+### Threat Intelligence (STIX/TAXII) — Wazuh 5
+
+![Wazuh 5 Threat Intelligence dashboard](docs/images/wazuh5-threat-intelligence-dashboard.png)
+
+### IOC Matches — Wazuh findings (Wazuh 5)
+
+![IOC Matches — Wazuh 5 findings](docs/images/wazuh5-ioc-matches-dashboard.png)
+
+Cloud test evidence: [Azure Wazuh 5 test](docs/AZURE-TEST.md).
 
 ## How it works
 
 ### Wazuh 4.14.x
 
-1. **Sync** — the systemd timer runs `wazuh_stix_taxii.sync`, discovering TAXII
+1. **Sync** — the timer runs `wazuh_stix_taxii.sync`, discovering TAXII
    collections and storing indicators in SQLite.
 2. **Publish** — supported observables are written to five CDB lists and indexed
    into `wazuh-stix-taxii-indicators*`.
-3. **Reload** — analysisd reloads the CDB lists through its control socket, so
-   new indicators are live within seconds.
+3. **Reload** — analysisd reloads the CDB lists through its control socket.
 4. **Detect** — rules `100790` and `100800–100832` match IPs, domains, URLs,
    hashes, and emails against the lists.
-5. **Enrich** — Wazuh integratord re-injects a structured alert containing the
-   matched indicator, feed, confidence, and STIX identifier.
-6. **Investigate** — the two dashboards summarise coverage and real detections.
+5. **Enrich** — Wazuh integratord re-injects a structured alert with the matched
+   indicator, feed, confidence, and STIX identifier.
+6. **Investigate** — dashboards show coverage and real detections.
 
 ### Wazuh 5.x
 
 1. **Sync** — the timer runs the same TAXII sync into SQLite and
    `wazuh-stix-taxii-indicators*`.
-2. **Retro-hunt** — `wazuh_stix_taxii.retrohunt` queries
-   `wazuh-events-v5-*` for the active IOC values.
+2. **Retro-hunt** — `wazuh_stix_taxii.retrohunt` queries `wazuh-events-v5-*` for
+   active IOC values.
 3. **Findings** — matches are written to `wazuh-findings-v5-*` with WCS fields
-   such as `threat.feed.name`, `threat.indicator.*`, and the original event
-   context.
-4. **Investigate** — the Wazuh 5 version of both dashboards reads those findings.
+   such as `threat.feed.name`, `threat.indicator.*`, and original event context.
+4. **Investigate** — the Wazuh 5 dashboards read those findings.
 
 ## Requirements
 
@@ -286,59 +257,90 @@ backend used by the Wazuh 4 custom console.
 - Wazuh 5 UI plugin only: the `wazuh_soc` backend must be reachable from the
   dashboard (default `http://host.docker.internal:8787`).
 
+## Testing and evidence
+
+Local checks:
+
+```bash
+python -m pytest -q
+for f in install.sh uninstall.sh verify.sh integration/*.sh dashboard/*.sh wazuh5-plugin/*.sh; do bash -n "$f"; done
+node --check wazuh5-plugin/server/index.js
+node --check wazuh5-plugin/target/public/wazuhStixTaxii.plugin.js
+```
+
+Validated in the lab:
+
+- **9 unit tests** passing
+- Wazuh 4.14.11 installer dry-run and CDB/integratord path
+- Wazuh 5.0.0-rc2 sync, retro-hunt, findings, and both dashboards
+- Wazuh 5 settings UI: add/edit/delete modal CRUD, light/dark theme
+- **Azure**: Wazuh 5 single-node VM, 17 indicators indexed, 3 findings,
+  dashboards imported with 27 saved objects; resource group deleted after test
+
+See [docs/AZURE-TEST.md](docs/AZURE-TEST.md) for the full cloud run.
+
 ## Repository layout
 
 ```text
 .
-├── install.sh                     # auto-detects Wazuh 4.x / 5.x
-├── verify.sh                      # config, lists, or Wazuh 5 findings checks
+├── install.sh                     # auto-selects Wazuh 4.x / 5.x
+├── verify.sh
 ├── uninstall.sh
 ├── src/wazuh_stix_taxii/          # TAXII client, STIX parser, sync, retro-hunt, writers
 ├── integration/
 │   ├── install.sh                 # Wazuh 4.x (CDB + integratord)
 │   ├── install-wazuh5.sh          # Wazuh 5.x (sync + retro-hunt)
-│   ├── custom-stix-taxii.py       # Wazuh 4.x integratord launcher
+│   ├── custom-stix-taxii.py
 │   ├── rules/100800-stix-taxii_rules.xml
-│   ├── systemd/                   # Wazuh 4.x / 5.x sync units
+│   ├── systemd/
 │   ├── tools/configure_ossec.py
 │   └── ossec.conf.example
 ├── config/
-│   ├── config.example.json        # Wazuh 4.x
-│   └── wazuh5.example.json        # Wazuh 5.x
+│   ├── config.example.json
+│   └── wazuh5.example.json
 ├── dashboard/
 │   ├── wazuh-stix-taxii-dashboards.ndjson
 │   ├── wazuh-stix-taxii-dashboards-wazuh5.ndjson
 │   └── import_dashboards.sh
-├── wazuh5-plugin/                 # Wazuh 5 dashboard settings UI plugin
+├── wazuh5-plugin/                 # Wazuh 5 settings UI plugin
+├── tests/                         # offline unit and asset checks
+├── .github/workflows/ci.yml       # CI
 └── docs/
     ├── INSTALL.md
     ├── DASHBOARDS.md
     ├── CONFIGURATION.md
     ├── TROUBLESHOOTING.md
-    └── WAZUH5.md
+    ├── WAZUH5.md
+    └── AZURE-TEST.md
 ```
 
 ## Documentation
 
 | Guide | What it covers |
 |---|---|
-| [Installation](docs/INSTALL.md) | Prerequisites, Wazuh 4.x and 5.x install paths, first sync |
+| [Installation](docs/INSTALL.md) | Wazuh 4.x and 5.x install paths, first sync |
 | [Dashboards](docs/DASHBOARDS.md) | Both dashboard sets, import, and data requirements |
 | [Configuration](docs/CONFIGURATION.md) | TAXII, indicator, output, store, logging, and Wazuh 5 options |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Auth/TLS, empty data, timer failures, Wazuh 5 findings |
-| [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, dashboard UI, limitations, and test evidence |
-| [Azure Wazuh 5 test](docs/AZURE-TEST.md) | Cloud deployment, sync, findings, dashboard, and cleanup evidence |
+| [Wazuh 5 mode](docs/WAZUH5.md) | Retro-hunt architecture, settings UI, limitations, evidence |
+| [Azure test](docs/AZURE-TEST.md) | Cloud deployment, findings, dashboards, cleanup |
+| [Production checklist](PRODUCTION.md) | Readiness gaps and hardening status |
+| [Security policy](SECURITY.md) | Security model, supported versions, reporting |
 
 ## Security notes
 
 - `config.json` holds TAXII and indexer credentials. Keep it `640 root:wazuh`
   (or `root:wazuh-manager` on Wazuh 5).
 - Never commit a real `config.json`, state, logs, or database files.
-- Prefer a read-only TAXII account and a dedicated Wazuh indexer account.
+- Prefer a read-only TAXII account and a dedicated, least-privilege indexer
+  account.
 - Keep `taxii.verify_ssl=true` in production. Use a CA bundle for private TAXII
   servers instead of disabling verification.
 - Wazuh 5 mode writes to the findings data stream with the configured indexer
   account; scope that account to the required indices where possible.
+- The Wazuh 5 settings UI backend must stay on a private network.
+
+See [SECURITY.md](SECURITY.md) for reporting and hardening details.
 
 ## Uninstall
 
@@ -357,7 +359,7 @@ If your environment is already built around OpenCTI, also look at:
   Wazuh integratord lookup against OpenCTI STIX indicators.
 
 This project is intentionally narrower: a generic, dependency-light TAXII
-client with native Wazuh detection for both major Wazuh generations.
+client with native Wazuh detection and a clear production/preview split.
 
 ## License
 
