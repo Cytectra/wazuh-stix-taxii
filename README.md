@@ -31,7 +31,8 @@ integratord enrichment; the dashboard settings plugin also requires a running
 until Wazuh 5 is GA and the Wazuh 5 native content-management adapter is
 implemented and tested.
 
-See [SECURITY.md](SECURITY.md) for the security model and reporting process.
+See [PRODUCTION.md](PRODUCTION.md) for the readiness checklist and
+[SECURITY.md](SECURITY.md) for the security model and reporting process.
 
 ## Why this exists
 
@@ -148,10 +149,10 @@ cd /opt/wazuh-stix-taxii
 sudo ./install.sh --interval 15
 sudo vi /etc/wazuh-stix-taxii/config.json   # TAXII + indexer credentials
 
-sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.sync \
   --config /etc/wazuh-stix-taxii/config.json --full
-sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json
 

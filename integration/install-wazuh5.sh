@@ -23,6 +23,10 @@ CONFIG_DIR="${CONFIG_DIR:-/etc/wazuh-stix-taxii}"
 CONFIG_PATH="${CONFIG_DIR}/config.json"
 PACKAGE_ROOT="${PACKAGE_ROOT:-${WAZUH_HOME}/wazuh-stix-taxii}"
 PACKAGE_SRC="${ROOT_DIR}/src/wazuh_stix_taxii"
+WAZUH5_USER="${WAZUH5_USER:-wazuh-manager}"
+WAZUH5_GROUP="${WAZUH5_GROUP:-wazuh-manager}"
+STATE_DIR="${STATE_DIR:-/var/lib/wazuh-stix-taxii}"
+LISTS_DIR="${LISTS_DIR:-${STATE_DIR}/lists}"
 LOG_DIR="${LOG_DIR:-/var/log/wazuh-stix-taxii}"
 SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
 PYTHON="${PYTHON:-${WAZUH_HOME}/framework/python/bin/python3}"
@@ -67,7 +71,7 @@ info "manager: ${WAZUH_HOME}"
 
 # 1) package
 info "installing Python package"
-run install -d -m 750 "${PACKAGE_ROOT}"
+run install -d -m 750 -o root -g "${WAZUH5_GROUP}" "${PACKAGE_ROOT}"
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   printf '[dry-run] copy %s -> %s/wazuh_stix_taxii\n' "${PACKAGE_SRC}" "${PACKAGE_ROOT}"
   printf '[dry-run] install %s/README.md -> %s/README.md\n' "${SCRIPT_DIR}" "${PACKAGE_ROOT}"
@@ -81,12 +85,12 @@ ok "package: ${PACKAGE_ROOT}"
 
 # 2) config + writable dirs
 info "preparing configuration, state, and logs"
-run install -d -m 750 "${CONFIG_DIR}"
-run install -d -m 750 "${PACKAGE_ROOT}/state"
-run install -d -m 750 "${PACKAGE_ROOT}/lists"
-run install -d -m 750 "${LOG_DIR}"
+run install -d -m 750 -o root -g "${WAZUH5_GROUP}" "${CONFIG_DIR}"
+run install -d -m 750 -o "${WAZUH5_USER}" -g "${WAZUH5_GROUP}" "${STATE_DIR}"
+run install -d -m 750 -o "${WAZUH5_USER}" -g "${WAZUH5_GROUP}" "${LISTS_DIR}"
+run install -d -m 750 -o "${WAZUH5_USER}" -g "${WAZUH5_GROUP}" "${LOG_DIR}"
 if [[ ! -f "${CONFIG_PATH}" ]]; then
-  run install -m 640 "${ROOT_DIR}/config/wazuh5.example.json" "${CONFIG_PATH}"
+  run install -m 640 -o root -g "${WAZUH5_GROUP}" "${ROOT_DIR}/config/wazuh5.example.json" "${CONFIG_PATH}"
   ok "config created: ${CONFIG_PATH} (EDIT TAXII + INDEXER CREDENTIALS)"
 else
   warn "config exists, not overwriting: ${CONFIG_PATH}"
@@ -110,8 +114,9 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-Group=root
+User=${WAZUH5_USER}
+Group=${WAZUH5_GROUP}
+UMask=0077
 Environment=PYTHONPATH=${PACKAGE_ROOT}
 Environment=PYTHONUNBUFFERED=1
 ExecStart=${PYTHON} -m wazuh_stix_taxii.sync --config ${CONFIG_PATH}
@@ -120,6 +125,13 @@ TimeoutStartSec=30min
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=${STATE_DIR} ${LOG_DIR}
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 UNIT
       cat > "${SYSTEMD_DIR}/${TIMER_UNIT}" <<UNIT
 [Unit]
@@ -158,8 +170,8 @@ Wazuh 5 installation complete.
 Next steps:
   1. Edit ${CONFIG_PATH}: TAXII endpoint/auth and output.indexer credentials.
   2. Validate and run the first sync + retro-hunt:
-       sudo -u root env PYTHONPATH=${PACKAGE_ROOT} ${PYTHON} -m wazuh_stix_taxii.sync --config ${CONFIG_PATH} --full
-       sudo -u root env PYTHONPATH=${PACKAGE_ROOT} ${PYTHON} -m wazuh_stix_taxii.retrohunt --config ${CONFIG_PATH}
+       sudo -u ${WAZUH5_USER} env PYTHONPATH=${PACKAGE_ROOT} ${PYTHON} -m wazuh_stix_taxii.sync --config ${CONFIG_PATH} --full
+       sudo -u ${WAZUH5_USER} env PYTHONPATH=${PACKAGE_ROOT} ${PYTHON} -m wazuh_stix_taxii.retrohunt --config ${CONFIG_PATH}
   3. Import the Wazuh 5 dashboards:
        cd ${ROOT_DIR}
        NDJSON=dashboard/wazuh-stix-taxii-dashboards-wazuh5.ndjson \\

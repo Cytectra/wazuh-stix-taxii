@@ -93,7 +93,7 @@ curl -k -u admin:'INDEXER_PASSWORD' \
   'https://127.0.0.1:9200/wazuh-stix-taxii-indicators/_count'
 
 # Retro-hunt output
-sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json --dry-run
 

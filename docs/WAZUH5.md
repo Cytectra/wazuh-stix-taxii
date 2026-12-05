@@ -143,11 +143,11 @@ Set `WAZUH_STIX_TAXII_BACKEND` if the backend is elsewhere.
 ```bash
 sudo ./verify.sh
 
-sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.sync \
   --config /etc/wazuh-stix-taxii/config.json --full
 
-sudo -u root env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
+sudo -u wazuh-manager env PYTHONPATH=/var/wazuh-manager/wazuh-stix-taxii \
   /var/wazuh-manager/framework/python/bin/python3 -m wazuh_stix_taxii.retrohunt \
   --config /etc/wazuh-stix-taxii/config.json
 ```
