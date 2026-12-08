@@ -29,6 +29,26 @@ A lightweight STIX 2.1 and TAXII 2.1 integration for Wazuh, enabling automated t
 
 See [production readiness](PRODUCTION.md) for limitations.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    A["TAXII 2.1 sources"] --> B["Sync and STIX parsing"]
+    B --> C[("SQLite indicator store")]
+    C --> D["Wazuh 4: CDB lists"]
+    D --> E["analysisd detection"]
+    E --> F["integratord enrichment"]
+    C --> F
+    C --> G["Wazuh 5: bounded retro-hunt"]
+    H["Indexed Wazuh 5 events"] --> G
+    F --> I["IOC alerts"]
+    G --> J["WCS findings"]
+    C --> K["Indexed indicator inventory"]
+    I --> L["Analyst dashboards"]
+    J --> L
+    K --> L
+```
+
 ## Dashboards
 
 ### Threat Intelligence
