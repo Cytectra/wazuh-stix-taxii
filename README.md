@@ -122,18 +122,7 @@ Open **Wazuh Dashboard → Dashboards** and select **Threat Intelligence (STIX/T
 
 Follow the [Wazuh 5 installation guide](docs/WAZUH5.md) for sync, retro-hunting and dashboard import. The optional settings UI requires a separate `wazuh_cti` backend; CLI synchronization does not.
 
-## Performance
-
-The documented SQLite benchmark measured **0.455 ms median lookup latency** and **1,916.6 lookups/s** with **10 million synthetic indicators**. These results cover indexed lookups only, not end-to-end detection throughput.
-
-[Benchmark methodology and scaling guidance](docs/SCALE.md) · [Azure validation results](docs/AZURE-TEST.md)
-
-## Documentation
-
-- [Installation](docs/INSTALL.md) · [Configuration](docs/CONFIGURATION.md) · [Dashboards](docs/DASHBOARDS.md)
-- [Wazuh 5](docs/WAZUH5.md) · [Multi-node deployment](docs/MULTI-NODE.md) · [Upgrade guide](docs/UPGRADE-MULTI-NODE.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
-
+### Uninstall
 To uninstall while preserving configuration and state:
 
 ```bash
